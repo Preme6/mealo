@@ -631,7 +631,8 @@ function vSheet() {
   } else if (s.type === 'swap') {
     const cur = state.plan.find(e => e.id === s.id), curD = dishOf(cur.dishId), curC = calc(curD, defaultConfig(curD)).cost;
     const ath = who() === 'athlet';
-    const all = DISHES.filter(d => d.group === who() && avail(d)).map(d => ({ d, c: calc(d, defaultConfig(d)), t: minTime(d) }));
+    let pool = DISHES.filter(d => d.group === who() && avail(d)); if (!pool.length) pool = DISHES.filter(avail);   // wie beim Plan-Bau
+    const all = pool.map(d => ({ d, c: calc(d, defaultConfig(d)), t: minTime(d) }));
     const sorted = all.map(x => x.c.cost).sort((p, q) => p - q), med = sorted[Math.floor((sorted.length - 1) / 2)];
     const f = s.f || [];
     const shown = all.filter(x => (!f.includes('schnell') || x.t <= 20) && (!f.includes('guenstig') || x.c.cost <= med) && (!f.includes('protein') || x.c.prot >= 30));
