@@ -21,6 +21,7 @@ const GOAL_LABEL = Object.fromEntries(GOALS);
 
 // ---------------------------------------------------------------- State
 const state = {
+  cookI: 0, timer: null, lock: null,
   screen: 'splash',
   anim: true,
   setup: {
@@ -439,6 +440,50 @@ function vHome() {
       ${hidden > 0 && ok.length ? `<p class="hiddennote">${hidden} ${hidden === 1 ? 'Gericht ist' : 'Gerichte sind'} ausgeblendet (Allergie, Ernährung oder Küche).</p>` : ''}</div></div>${tabbar('home')}</div>`;
 }
 
+// ---------------------------------------------------------------- Rezept (aus recipes.js, passt sich an Tausch/Weglassen/Portionen an)
+function recipeOf(d, cfg) {
+  const base = RECIPES[d.id], v = variantOf(d, cfg), vr = v && base.variants ? base.variants[v.id] : null;
+  const n = cfg.portions, map = {};
+  activeLines(d, cfg).forEach(l => { map[l.k] = l; });
+  const nameOf = l => ING[l.use].n.replace(/ \(.*?\)/, '');
+  const chip = k => ({ name: nameOf(map[k]), qty: fmtQty(map[k].q * n, ING[map[k].use].u), swap: map[k].use !== k });
+  const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' und ' + a[a.length - 1];
+  const raw = [];
+  base.steps.forEach(x => { if (x === '@') { if (vr) vr.steps.forEach(y => raw.push(y)); } else raw.push(x); });
+  const steps = [];
+  raw.forEach(([text, u, min]) => {
+    const keys = [];
+    let dropped = false;
+    const render = str => {                       // null = eine Zutat fehlt
+      let miss = false; const loc = [];
+      const out = str.replace(/\{(~?)([a-z_+0-9]+)\}/g, (m, tilde, body) => {
+        if (tilde) return fmtQty(+body * n, 'ml');
+        const have = body.split('+').filter(k => map[k]);
+        if (!have.length) { miss = true; return ''; }
+        have.forEach(k => loc.push(k));
+        return list(have.map(k => nameOf(map[k])));
+      });
+      return miss ? null : { text: out, keys: loc };
+    };
+    let t = text.replace(/\(\((.*?)\)\)/g, (m, f) => {
+      const r = render(f);
+      if (!r) { dropped = true; return ''; }
+      r.keys.forEach(k => keys.push(k)); return r.text;
+    });
+    const r = render(t);
+    if (!r) return;                               // Pflicht-Zutat fehlt → Schritt entfällt
+    r.keys.forEach(k => keys.push(k));
+    (u ? u.split(',') : []).forEach(k => { if (map[k]) keys.push(k); });
+    t = r.text.replace(/\s+/g, ' ').replace(/ ([,.!])/g, '$1').replace(/^[\s,.]+/, '').trim();
+    if (!/[A-Za-zÄÖÜäöü]/.test(t)) return;
+    t = t.charAt(0).toUpperCase() + t.slice(1);
+    steps.push({ text: t, min: dropped ? 0 : (min || 0), chips: [...new Set(keys)].map(chip) });
+  });
+  const ex = activeLines(d, cfg).filter(l => l.extra);   // vom Nutzer dazugebuchte Extras
+  if (ex.length) steps.push({ text: 'Zum Schluss dazugeben: ' + list(ex.map(nameOf)) + '.', min: 0, chips: ex.map(l => chip(l.k)) });
+  return { prep: vr && vr.prep != null ? vr.prep : base.prep, cook: vr && vr.cook != null ? vr.cook : base.cook, diff: base.diff, steps };
+}
+
 function vDish() {
   const cfg = state.draft, d = dishOf(cfg.dishId), c = calc(d, cfg), res = resolve(d, cfg.variant), v = variantOf(d, cfg), n = cfg.portions, inf = info(d, cfg);
   const t = timeOf(d, cfg.variant);
@@ -464,7 +509,8 @@ function vDish() {
       <span class="rq">${fmtQty(l.q * n, i.u)}</span></button>`;
   }).join('');
 
-  const steps = d.steps.map(s => s.replace('{sauce}', v ? v.how : '')).map((s, i) => `<li><b>${i + 1}</b><span>${s}</span></li>`).join('');
+  const rc = recipeOf(d, cfg);
+  const steps = rc.steps.map((s, i) => `<li><b>${i + 1}</b><span>${s.text}${s.min ? ` <em class="tm">⏱ ${s.min} Min.</em>` : ''}</span></li>`).join('');
   const editing = !!state.editing;
   const eqSet = d.eq.find(set => set.every(x => state.setup.tools.includes(x))) || d.eq[0];
   const eqText = eqSet.length ? eqSet.map(x => TOOLS[x]).join(' + ') : 'kein Gerät nötig';
@@ -475,7 +521,8 @@ function vDish() {
     <div class="scroll"><div class="hero">${photo(d)}</div>
       <div class="pad-s">
         <h1 class="dish-h">${d.name}${v ? ' <span>' + v.name + '</span>' : ''}</h1>
-        <div class="meta big"><span>${t} Min.</span><span>${editing ? 'Plan: ' + state.plan.find(e => e.id === state.editing).day : GROUP_LABEL[d.group]}</span><b class="badge inl ${inf.diet.toLowerCase()}">${inf.diet}</b></div>
+        <div class="meta big"><span>${rc.prep + rc.cook} Min.</span><span>${editing ? 'Plan: ' + state.plan.find(e => e.id === state.editing).day : GROUP_LABEL[d.group]}</span><b class="badge inl ${inf.diet.toLowerCase()}">${inf.diet}</b></div>
+        <div class="times"><div><small>Vorbereiten</small><b>${rc.prep} Min.</b></div><div><small>Kochen</small><b>${rc.cook} Min.</b></div><div><small>Level</small><b>${rc.diff}</b></div></div>
         ${adapted}
         ${variants}
         <div class="stepper-row"><span>Portionen</span><div class="stepper">
@@ -495,7 +542,8 @@ function vDish() {
         <div class="rows">${baseRows}</div>
         ${extraRows ? `<div class="sec-h"><h2>Extras</h2><small>tippen zum Hinzufügen</small></div><div class="rows">${extraRows}</div>` : ''}
         <div class="sec-h"><h2>Rezept</h2></div>
-        <ol class="steps">${steps}</ol><div class="gap"></div>
+        <ol class="steps">${steps}</ol>
+        <button class="btn ghost block second cookbtn" data-a="cook">Jetzt kochen</button><div class="gap"></div>
       </div></div>
     <div class="cta"><div><small>${n} ${n === 1 ? 'Portion' : 'Portionen'}</small><strong>${eur(c.total)}</strong></div>
       <button class="btn" data-a="${editing ? 'doneEdit' : 'addPlan'}">${editing ? 'Fertig' : 'Zum Wochenplan'}</button></div></div>`;
@@ -584,11 +632,75 @@ function vSheet() {
   return `<div class="back" data-a="${state.orderDone ? 'orderClose' : 'closeSheet'}"></div><div class="sheet">${inner}</div>`;
 }
 
+// Optionaler Kochmodus: ein Schritt pro Screen, mit Zutaten, Timer und wachem Bildschirm.
+// Das volle Rezept steht immer schon auf der Gericht-Seite.
+const mmss = ms => { const t = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+function vCook() {
+  const cfg = state.draft, d = dishOf(cfg.dishId), rc = recipeOf(d, cfg), list = rc.steps;
+  const i = Math.min(state.cookI, list.length - 1), st = list[i], last = i === list.length - 1, tm = state.timer;
+  const need = st.chips.length ? `<div class="need"><small>Das brauchst du</small>${st.chips.map(c =>
+    `<div class="nrow"><span>${c.swap ? '⇄ ' : ''}${c.name}</span><b>${c.qty}</b></div>`).join('')}</div>` : '';
+  let timer = '';
+  if (st.min) {
+    if (tm && tm.i === i) timer = tm.done
+      ? `<div class="timer done"><b>Zeit ist um!</b><button class="btn ghost small" data-a="tstop">OK</button></div>`
+      : `<div class="timer run"><b id="tm">${mmss(tm.end - Date.now())}</b><button class="btn ghost small" data-a="tstop">Stopp</button></div>`;
+    else timer = `<button class="btn ghost block timerbtn" data-a="tstart" data-v="${st.min}">⏱ Timer starten · ${st.min} Min.</button>`;
+  }
+  const other = tm && tm.i !== i ? `<div class="tbanner ${tm.done ? 'done' : ''}">⏱ Schritt ${tm.i + 1}: <b id="tm2">${tm.done ? 'Zeit ist um!' : mmss(tm.end - Date.now())}</b>
+    <button data-a="tstop">✕</button></div>` : '';
+  return `<div class="screen enter setup cook"><header class="hdr"><button class="icon" data-a="cookEnd" aria-label="Beenden">←</button>
+      <span class="hdr-title">${d.name}</span><span class="spacer"></span></header>
+    ${other}
+    <div class="scroll pad"><p class="step-n">Schritt ${i + 1} von ${list.length}${state.lock ? ' · Display bleibt an' : ''}</p>
+      <div class="cprog">${list.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</div>
+      <h1 class="cooktxt">${st.text}</h1>${timer}${need}</div>
+    <div class="foot stack">
+      <button class="btn big block" data-a="${last ? 'cookEnd' : 'cookNext'}">${last ? 'Fertig – guten Appetit!' : 'Weiter'}</button>
+      ${i > 0 ? '<button class="btn ghost big block second" data-a="cookPrev">Zurück</button>' : ''}</div></div>`;
+}
+// Bildschirm wach halten (Wake Lock); wenn der Browser es nicht kann, einfach ignorieren
+async function lockOn() {
+  try {
+    if (navigator.wakeLock && !state.lock) {
+      state.lock = await navigator.wakeLock.request('screen');
+      state.lock.addEventListener('release', () => { state.lock = null; });
+      if (state.screen === 'cook') render();
+    }
+  } catch (e) { /* nicht unterstützt oder abgelehnt → egal */ }
+}
+function lockOff() { try { if (state.lock) state.lock.release(); } catch (e) {} state.lock = null; }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state.screen === 'cook') lockOn(); });
+
+// Timer: ein Timer gleichzeitig, läuft auch weiter, wenn man zum nächsten Schritt geht
+let tickId = 0;
+function beep() {
+  try {
+    if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
+    const ac = new (window.AudioContext || window.webkitAudioContext)(), o = ac.createOscillator(), g = ac.createGain();
+    o.connect(g); g.connect(ac.destination); o.frequency.value = 880; g.gain.value = 0.15;
+    o.start(); o.stop(ac.currentTime + 0.6);
+  } catch (e) {}
+}
+function tick() {
+  const t = state.timer;
+  if (!t || t.done) { clearInterval(tickId); tickId = 0; return; }
+  const left = t.end - Date.now();
+  if (left <= 0) { t.done = true; clearInterval(tickId); tickId = 0; beep(); render(); return; }
+  ['tm', 'tm2'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = mmss(left); });
+}
+function timerStart(min) {
+  clearInterval(tickId);
+  state.timer = { i: state.cookI, end: Date.now() + min * 60000, done: false };
+  tickId = setInterval(tick, 250);
+}
+function timerStop() { clearInterval(tickId); tickId = 0; state.timer = null; }
+
 // ---------------------------------------------------------------- Rendern
 let lastKey = '', lastSheet = '';
 function render() {
   const sc0 = document.querySelector('.scroll'), top = sc0 ? sc0.scrollTop : 0;
-  const views = { splash: vSplash, login: vLogin, setup: vSetup, home: vHome, dish: vDish, plan: vPlan, list: vList };
+  const views = { splash: vSplash, login: vLogin, setup: vSetup, home: vHome, dish: vDish, cook: vCook, plan: vPlan, list: vList };
   const key = state.screen + ':' + state.setup.step + ':' + state.setup.page + ':' + (state.draft && state.screen === 'dish' ? state.draft.dishId : '');
   let html = views[state.screen]();
   if (!state.anim) html = html.replace(/ enter(?=[ "])/, ''); // Animation nur beim Screenwechsel
@@ -686,6 +798,12 @@ function act(a, v) {
     case 'quickAdd': state.sheet = { type: 'day', cfg: defaultConfig(dishOf(v)) }; break;
 
     // --- Gericht-Seite
+    case 'cook': state.cookI = 0; timerStop(); lockOn(); go('cook'); return;
+    case 'tstart': timerStart(+v); break;
+    case 'tstop': timerStop(); break;
+    case 'cookNext': state.cookI++; state.anim = true; break;
+    case 'cookPrev': state.cookI = Math.max(0, state.cookI - 1); state.anim = true; state.back = true; break;
+    case 'cookEnd': timerStop(); lockOff(); go('dish'); return;
     case 'back': go(state.editing ? 'plan' : 'home'); return;
     case 'variant': state.draft.variant = v; state.draft.off = []; break;
     case 'portion': state.draft.portions = Math.min(12, Math.max(1, state.draft.portions + +v)); break;
