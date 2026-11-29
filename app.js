@@ -321,7 +321,7 @@ function vSetup() {
         + '<p class="hint">Prototyp: Allergen-Angaben sind Schätzwerte, nicht medizinisch verlässlich. Prüfe immer die Packung.</p>';
     }
   } else if (page === 'done') {
-    const pv = previewPlan(), top3 = pv.plan.slice(0, 3);
+    const pv = previewPlan(), top3 = pv.plan;
     const whoTxt = { single: 'Nur ich', familie: 'Familie · ' + s.people + ' Personen', athlet: 'Ich trainiere' }[s.who];
     const alg = s.allergy === 'ja' ? s.allergens.map(a => ALLERGENS[a]).join(', ') : 'Keine';
     const over = pv.total > s.budget, pct = Math.min(100, pv.total / s.budget * 100);
@@ -340,7 +340,7 @@ function vSetup() {
       ${top3.length ? `<div class="prevcard rise" style="--d:.65s">
         <div class="pt"><span>Dein Wochenplan</span><span class="deal ${over ? 'bad' : ''}"><b>${eur(pv.total)}</b> von ${eur(s.budget)}</span></div>
         <div class="bar"><i class="${over ? 'over' : ''}" style="width:${pct}%"></i></div>
-        ${rows}${pv.plan.length > 3 ? `<p class="more-days">+ ${pv.plan.length - 3} weitere ${pv.plan.length - 3 === 1 ? 'Tag' : 'Tage'}</p>` : ''}</div>`
+        <div class="minilist">${rows}</div></div>`
         : '<p class="hint">Mit diesen Angaben passt noch kein Gericht – über „Mehr anpassen“ kannst du Einstellungen lockern.</p>'}`;
     foot = `<div class="foot stack"><button class="btn big block" data-a="build">Plan anzeigen</button>
       <button class="btn ghost big block second" data-a="more">Mehr anpassen</button></div>`;
@@ -519,22 +519,17 @@ function vDish() {
       ${sw.map(x => `<span class="note swap">⇄ ${x}</span>`).join('')}${om.map(x => `<span class="note">ohne ${x}</span>`).join('')}</div>` : '';
   return `<div class="screen enter"><header class="hdr"><button class="icon" data-a="back" aria-label="Zurück">←</button>
       <span class="hdr-title">${d.name}</span><span class="spacer"></span></header>
-    <div class="scroll"><div class="hero">${photo(d)}</div>
-      <nav class="dtabs"><button data-a="jump" data-v="sec-zutaten">Zutaten</button>${extraRows ? '<button data-a="jump" data-v="sec-extras">Extras</button>' : ''}<button data-a="jump" data-v="sec-rezept">Rezept</button></nav>
+    <div class="scroll"><div class="hero">${photo(d)}<span class="pricebadge"><b>${eur(c.cost)}</b> / Portion</span></div>
       <div class="pad-s">
         <h1 class="dish-h">${d.name}${v ? ' <span>' + v.name + '</span>' : ''}</h1>
-        <div class="meta big"><span>${rc.prep + rc.cook} Min.</span><span>${editing ? 'Plan: ' + state.plan.find(e => e.id === state.editing).day : GROUP_LABEL[d.group]}</span><b class="badge inl ${inf.diet.toLowerCase()}">${inf.diet}</b></div>
-        <div class="times"><div><small>Vorbereiten</small><b>${rc.prep} Min.</b></div><div><small>Kochen</small><b>${rc.cook} Min.</b></div><div><small>Level</small><b>${rc.diff}</b></div></div>
-        <button class="seehint" data-a="jump" data-v="sec-rezept">Rezept ansehen ↓</button>
+        <div class="tagchips"><span class="tchip ${inf.diet.toLowerCase()}">${inf.diet}</span><span class="tchip">${editing ? 'Plan: ' + state.plan.find(e => e.id === state.editing).day : GROUP_LABEL[d.group]}</span><span class="tchip">${rc.diff}</span>${inf.goals.map(g => `<span class="tchip goal">${GOAL_LABEL[g].replace(' (unter 20 Min)', '')}</span>`).join('')}</div>
         ${adapted}
         ${variants}
         <div class="stepper-row"><span>Portionen</span><div class="stepper">
           <button data-a="portion" data-v="-1">−</button><b>${n}</b><button data-a="portion" data-v="1">+</button></div></div>
-        <div class="tiles">
-          <div><small>pro Portion</small><b>${eur(c.cost)}</b></div>
-          <div><small>gesamt</small><b>${eur(c.total)}</b></div>
-          <div><small>Protein</small><b>${num(c.prot)} g</b></div>
-          <div><small>kcal</small><b>${num(c.kcal)}</b></div></div>
+        <div class="stats"><div><span>🍽️</span><b>${n}</b><small>${n === 1 ? 'Portion' : 'Portionen'}</small></div><div><span>⏱️</span><b>${rc.prep + rc.cook} Min.</b><small>Zeit</small></div><div><span>🔥</span><b>${num(c.kcal)}</b><small>kcal</small></div><div><span>💪</span><b>${num(c.prot)} g</b><small>Protein</small></div></div>
+        <button class="seehint" data-a="jump" data-v="sec-rezept">Rezept ansehen ↓</button>
+        <nav class="dtabs"><button data-a="jump" data-v="sec-zutaten">Zutaten</button>${extraRows ? '<button data-a="jump" data-v="sec-extras">Extras</button>' : ''}<button data-a="jump" data-v="sec-rezept">Rezept</button></nav>
         <div class="tagbox">
           <p><small>Enthält</small>${inf.al.length ? inf.al.map(a => ALLERGENS[a]).join(', ') : 'keine der 14 Hauptallergene (geschätzt)'}</p>
           <p><small>Küche</small>${eqText}</p>
@@ -545,6 +540,7 @@ function vDish() {
         <div class="rows">${baseRows}</div>
         ${extraRows ? `<div class="sec-h" id="sec-extras"><h2>Extras</h2><small>tippen zum Hinzufügen</small></div><div class="rows">${extraRows}</div>` : ''}
         <div class="sec-h" id="sec-rezept"><h2>Rezept</h2></div>
+        <div class="times"><div><small>Vorbereiten</small><b>${rc.prep} Min.</b></div><div><small>Kochen</small><b>${rc.cook} Min.</b></div><div><small>Level</small><b>${rc.diff}</b></div></div>
         <ol class="steps">${steps}</ol>
         <button class="cookcard" data-a="cook"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 12c0-5 4-8 10-8s10 3 10 8c3 1 4 4 3 7H11c-1-3 0-6 3-7z"/><path d="M13 19h22v6a4 4 0 0 1-4 4H17a4 4 0 0 1-4-4z"/><path d="M15 41h18M24 29v12"/></svg>
           <span><b>Jetzt kochen</b><small>Schritt für Schritt mit Timer</small></span><i>›</i></button><div class="gap"></div>
@@ -557,11 +553,13 @@ function vPlan() {
   const sh = shopping(), b = state.setup.budget, over = sh.total - b, pct = Math.min(100, sh.total / b * 100);
   const rows = sortedPlan().map(e => {
     const d = dishOf(e.dishId), c = calc(d, e), res = resolve(d, e.variant), sw = swapText(res), om = omitText(res);
-    return `<div class="entry"><div class="day">${e.day === ONE ? '1×' : e.day}</div>
-      <div class="eb"><h3>${entryName(e)}</h3><p>${e.portions} ${e.portions === 1 ? 'Portion' : 'Portionen'} · ${num(c.prot)} g Protein / Portion</p>
-        ${sw.length || om.length ? `<div class="notes">${sw.map(t => `<span class="note swap">⇄ ${t}</span>`).join('')}${om.map(t => `<span class="note">ohne ${t}</span>`).join('')}</div>` : ''}
-        <div class="acts"><button data-a="openEntry" data-v="${e.id}">Anpassen</button><button data-a="swapOpen" data-v="${e.id}">Tauschen</button><button data-a="remove" data-v="${e.id}">Entfernen</button></div></div>
-      <div class="price"><strong>${eur(c.total)}</strong></div></div>`;
+    return `<div class="dcard"><div class="dtop"><span class="dlab">${e.day === ONE ? 'Einzeln' : e.day}</span>
+        <button class="swapbtn" data-a="swapOpen" data-v="${e.id}">⇄ Tauschen</button></div>
+      <div class="dmain"><div class="dthumb" style="--h:${d.hue}">${d.emoji}</div>
+        <div class="dinfo"><h3>${entryName(e)}</h3><p>⏱ ${timeOf(d, e.variant)} Min. · ${e.portions} ${e.portions === 1 ? 'Portion' : 'Portionen'}</p>
+          ${sw.length || om.length ? `<div class="notes">${sw.map(t => `<span class="note swap">⇄ ${t}</span>`).join('')}${om.map(t => `<span class="note">ohne ${t}</span>`).join('')}</div>` : ''}</div>
+        <div class="price"><strong>${eur(c.total)}</strong></div></div>
+      <div class="acts"><button data-a="openEntry" data-v="${e.id}">Anpassen</button><button data-a="remove" data-v="${e.id}">Entfernen</button></div></div>`;
   }).join('');
   const body = state.plan.length ? rows : `<div class="emptybox"><p>Noch nichts geplant.</p><button class="btn" data-a="regen">Plan vorschlagen</button></div>`;
   return `<div class="screen enter"><header class="hdr"><span class="hdr-title big">Wochenplan</span></header>

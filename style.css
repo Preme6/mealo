@@ -398,3 +398,70 @@ input[type=range] { accent-color: var(--olive2); }
 .cookcard small { display: block; margin-top: 2px; font-size: 13px; opacity: .92; }
 .cookcard i { font-style: normal; font-size: 30px; opacity: .9; }
 .cookcard:active { transform: scale(.98); }
+
+/* ================= Redesign: heller Avocado/Salbei, weiche Karten ================= */
+:root {
+  --olive: #5E9446; --olive2: #7FAE62; --sage: #EAF3E3; --sage2: #D7E8CB;
+  --ink: #1F2A1B; --mid: #5C6757; --soft: #98A392; --line: #E6EDE0; --bg: #F5F8F2;
+  --deal: #1FA64B; --sh: 0 4px 18px rgba(46,84,34,.09);
+}
+body { background: #E3EADE; }
+.btn, .btn:not(.ghost) { background: var(--olive); box-shadow: 0 3px 0 #457A31; border-radius: 14px; }
+.btn:active:not(:disabled) { box-shadow: 0 1px 0 #457A31; }
+.btn.ghost.second { color: var(--olive); border-color: var(--olive2); background: #fff; box-shadow: none; }
+.hdr, .splash, .toast, .tick, .tiles div:first-child, .sum div:first-child { background: linear-gradient(135deg, #6BA24F, #5E9446); }
+.tbanner, .timer { background: var(--olive); }
+.hdr-sub, .hdr-btn, .splash .tag { color: #EAF6DF; }
+.day, .steps li b, .row .chk.on { background: var(--olive); border-color: var(--olive); }
+.sec-h { border-bottom: 2px solid var(--sage2); }
+.badge.vegan { background: #DDF0D2; color: #2D6A1C; }
+.badge.vegetarisch { background: #E6F3DE; color: #387025; }
+.opt.on { background: var(--sage); border-color: var(--olive2); box-shadow: inset 5px 0 0 var(--olive); }
+.card, .entry, .prevcard { border-radius: 18px; box-shadow: var(--sh); border-color: var(--line); }
+.done-hero h1, .big-num, .times b, .nrow b { color: #3F7A2D; }
+.check circle { fill: var(--sage); stroke: var(--olive); } .check path { stroke: var(--olive); }
+.logo.dark { color: var(--olive); }
+
+/* Wochenplan: eine Karte pro Tag */
+.entries { gap: 14px; }
+.dcard { background: #fff; border-radius: 20px; padding: 16px; box-shadow: var(--sh); border: 1px solid var(--line); }
+.dtop { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.dlab { font-size: 22px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); }
+.swapbtn { padding: 6px 12px; border-radius: 999px; background: var(--sage); color: #3F7A2D; font-size: 12px; font-weight: 700; }
+.swapbtn:active { background: var(--sage2); }
+.dmain { display: flex; align-items: center; gap: 14px; }
+.dthumb { flex: none; width: 64px; height: 64px; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 32px; background: linear-gradient(135deg, hsl(var(--h) 30% 95%), hsl(var(--h) 24% 86%)); }
+.dinfo { flex: 1; min-width: 0; }
+.dinfo h3 { font-size: 16px; }
+.dinfo p { margin-top: 3px; font-size: 13px; color: var(--mid); }
+.dinfo .notes { margin-top: 6px; }
+.dmain .price strong { font-size: 19px; }
+.dcard .acts { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+
+/* Gericht-Seite */
+.hero { position: relative; }
+.hero .photo { aspect-ratio: 16 / 10; border-radius: 0 0 28px 28px; }
+.hero .photo .emo { font-size: 86px; }
+.pricebadge { position: absolute; right: 14px; bottom: -14px; background: #fff; color: var(--mid); font-size: 12px; font-weight: 600; padding: 8px 14px; border-radius: 999px; box-shadow: 0 6px 16px rgba(46,84,34,.18); }
+.pricebadge b { color: var(--deal); font-size: 18px; font-weight: 900; margin-right: 2px; }
+.dish-h { margin-top: 12px; }
+.tagchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.tchip { padding: 5px 11px; border-radius: 999px; background: var(--bg); color: var(--mid); font-size: 12px; font-weight: 700; }
+.tchip.vegan, .tchip.vegetarisch, .tchip.goal { background: var(--sage); color: #3F7A2D; }
+.tchip.fleisch { background: #FCE9E4; color: #B03A26; }
+.tchip.fisch { background: #E1EEF6; color: #1F5575; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0 12px; }
+.stats div { background: var(--bg); border-radius: 16px; padding: 10px 4px; text-align: center; }
+.stats span { display: block; font-size: 18px; }
+.stats b { display: block; margin-top: 2px; font-size: 14px; font-weight: 800; white-space: nowrap; }
+.stats small { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--mid); }
+.dtabs { margin: 0 -16px 10px; }
+.dtabs button { color: #3F7A2D; }
+.dtabs button:active { background: var(--sage); }
+.times div { border-radius: 14px; }
+.tagbox { border-radius: 16px; }
+.cookcard { background: linear-gradient(135deg, #2FBF5E, #1D9A47); }
+
+/* Fertig: alle Tage scrollbar */
+.minilist { max-height: none; }
+.thumb { border-radius: 14px; }
