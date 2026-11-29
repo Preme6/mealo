@@ -421,6 +421,7 @@ function vHome() {
       <div class="ph-wrap">${photo(d)}<b class="badge ${i.diet.toLowerCase()}">${i.diet}</b>
         <button class="plus" data-a="quickAdd" data-v="${d.id}" aria-label="Zum Wochenplan hinzufügen">+</button></div>
       <div class="cbody"><div class="cl"><h3>${d.name}</h3><p>${d.sub}</p>
+        <div class="rlabel">📖 Rezept · ${minTime(d)} Min. · ${(() => { const r = RECIPES[d.id]; return r.diff || Object.values(r.variants || {}).map(x => x.diff).sort()[0] || 'Leicht'; })()}</div>
         <div class="meta"><span>${minTime(d)} Min.</span>${g === 'athlet' ? `<span class="strong">${num(c.prot)} g Protein</span><span>${num(c.kcal)} kcal</span>` : ''}
           ${hit.map(x => `<span class="goal">✓ ${GOAL_LABEL[x].replace(' (unter 20 Min)', '')}</span>`).join('')}</div>
         ${sw.length ? `<div class="notes">${sw.map(t => `<span class="note swap">⇄ ${t}</span>`).join('')}</div>` : ''}
@@ -519,10 +520,12 @@ function vDish() {
   return `<div class="screen enter"><header class="hdr"><button class="icon" data-a="back" aria-label="Zurück">←</button>
       <span class="hdr-title">${d.name}</span><span class="spacer"></span></header>
     <div class="scroll"><div class="hero">${photo(d)}</div>
+      <nav class="dtabs"><button data-a="jump" data-v="sec-zutaten">Zutaten</button>${extraRows ? '<button data-a="jump" data-v="sec-extras">Extras</button>' : ''}<button data-a="jump" data-v="sec-rezept">Rezept</button></nav>
       <div class="pad-s">
         <h1 class="dish-h">${d.name}${v ? ' <span>' + v.name + '</span>' : ''}</h1>
         <div class="meta big"><span>${rc.prep + rc.cook} Min.</span><span>${editing ? 'Plan: ' + state.plan.find(e => e.id === state.editing).day : GROUP_LABEL[d.group]}</span><b class="badge inl ${inf.diet.toLowerCase()}">${inf.diet}</b></div>
         <div class="times"><div><small>Vorbereiten</small><b>${rc.prep} Min.</b></div><div><small>Kochen</small><b>${rc.cook} Min.</b></div><div><small>Level</small><b>${rc.diff}</b></div></div>
+        <button class="seehint" data-a="jump" data-v="sec-rezept">Rezept ansehen ↓</button>
         ${adapted}
         ${variants}
         <div class="stepper-row"><span>Portionen</span><div class="stepper">
@@ -537,13 +540,14 @@ function vDish() {
           <p><small>Küche</small>${eqText}</p>
           <p><small>Ziele</small>${inf.goals.length ? inf.goals.map(g => GOAL_LABEL[g].replace(' (unter 20 Min)', '')).join(' · ') : '–'}</p></div>
 
-        <div class="sec-h"><h2>Zutaten</h2>
+        <div class="sec-h" id="sec-zutaten"><h2>Zutaten</h2>
           <button class="switch ${state.pantry ? 'on' : ''}" data-a="pantry"><i></i><span>Vorrat mitrechnen</span></button></div>
         <div class="rows">${baseRows}</div>
-        ${extraRows ? `<div class="sec-h"><h2>Extras</h2><small>tippen zum Hinzufügen</small></div><div class="rows">${extraRows}</div>` : ''}
-        <div class="sec-h"><h2>Rezept</h2></div>
+        ${extraRows ? `<div class="sec-h" id="sec-extras"><h2>Extras</h2><small>tippen zum Hinzufügen</small></div><div class="rows">${extraRows}</div>` : ''}
+        <div class="sec-h" id="sec-rezept"><h2>Rezept</h2></div>
         <ol class="steps">${steps}</ol>
-        <button class="btn ghost block second cookbtn" data-a="cook">Jetzt kochen</button><div class="gap"></div>
+        <button class="cookcard" data-a="cook"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 12c0-5 4-8 10-8s10 3 10 8c3 1 4 4 3 7H11c-1-3 0-6 3-7z"/><path d="M13 19h22v6a4 4 0 0 1-4 4H17a4 4 0 0 1-4-4z"/><path d="M15 41h18M24 29v12"/></svg>
+          <span><b>Jetzt kochen</b><small>Schritt für Schritt mit Timer</small></span><i>›</i></button><div class="gap"></div>
       </div></div>
     <div class="cta"><div><small>${n} ${n === 1 ? 'Portion' : 'Portionen'}</small><strong>${eur(c.total)}</strong></div>
       <button class="btn" data-a="${editing ? 'doneEdit' : 'addPlan'}">${editing ? 'Fertig' : 'Zum Wochenplan'}</button></div></div>`;
@@ -798,6 +802,7 @@ function act(a, v) {
     case 'quickAdd': state.sheet = { type: 'day', cfg: defaultConfig(dishOf(v)) }; break;
 
     // --- Gericht-Seite
+    case 'jump': { const el = document.getElementById(v); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     case 'cook': state.cookI = 0; timerStop(); lockOn(); go('cook'); return;
     case 'tstart': timerStart(+v); break;
     case 'tstop': timerStop(); break;

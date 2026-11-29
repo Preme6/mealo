@@ -383,3 +383,18 @@ input[type=range] { accent-color: var(--olive2); }
 .tbanner b { font-variant-numeric: tabular-nums; }
 .tbanner button { margin-left: auto; background: none; border: 0; color: #fff; font-size: 16px; }
 .tbanner.done { background: var(--deal); }
+
+/* ===== Rezept-Sichtbarkeit: Karten-Label, Tabs, Kochen-Karte ===== */
+.rlabel { display: inline-block; margin: 5px 0 2px; padding: 2px 8px; border-radius: 999px; background: #E6F6EC; color: #167A3A; font-size: 11px; font-weight: 700; }
+.dtabs { position: sticky; top: 0; z-index: 5; display: flex; gap: 6px; padding: 8px 16px; background: #fff; border-bottom: 1px solid var(--line); }
+.dtabs button { flex: 1; padding: 8px 6px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font: inherit; font-size: 13px; font-weight: 700; color: var(--olive); cursor: pointer; }
+.dtabs button:active { background: #EEF2E2; border-color: var(--olive2); }
+.sec-h { scroll-margin-top: 56px; }
+.seehint { display: block; margin: 0 0 10px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 700; color: #167A3A; cursor: pointer; }
+.cookcard { display: flex; align-items: center; gap: 14px; width: 100%; margin: 18px 0 6px; padding: 16px; border: 0; border-radius: 16px; background: linear-gradient(135deg, #1FB04F, #14893A); color: #fff; text-align: left; font: inherit; cursor: pointer; box-shadow: 0 6px 16px rgba(31,176,79,.35); }
+.cookcard svg { flex: none; width: 46px; height: 46px; padding: 8px; border-radius: 12px; background: rgba(255,255,255,.2); fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; box-sizing: content-box; }
+.cookcard span { flex: 1; }
+.cookcard b { display: block; font-size: 19px; }
+.cookcard small { display: block; margin-top: 2px; font-size: 13px; opacity: .92; }
+.cookcard i { font-style: normal; font-size: 30px; opacity: .9; }
+.cookcard:active { transform: scale(.98); }
