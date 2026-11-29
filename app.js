@@ -543,7 +543,12 @@ function vDish() {
         <div class="times"><div><small>Vorbereiten</small><b>${rc.prep} Min.</b></div><div><small>Kochen</small><b>${rc.cook} Min.</b></div><div><small>Level</small><b>${rc.diff}</b></div></div>
         <ol class="steps">${steps}</ol>
         <button class="cookcard" data-a="cook"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 12c0-5 4-8 10-8s10 3 10 8c3 1 4 4 3 7H11c-1-3 0-6 3-7z"/><path d="M13 19h22v6a4 4 0 0 1-4 4H17a4 4 0 0 1-4-4z"/><path d="M15 41h18M24 29v12"/></svg>
-          <span><b>Jetzt kochen</b><small>Schritt für Schritt mit Timer</small></span><i>›</i></button><div class="gap"></div>
+          <span><b>Jetzt kochen</b><small>Schritt für Schritt mit Timer</small></span><i>›</i></button><div class="sec-h" id="sec-bew"><h2>Bewertungen</h2></div>
+        ${(() => { const rv = reviewsOf(d.id); if (!rv.length) return '<p class="muted norev">Noch keine Bewertungen. Nach dem Kochen kannst du eine abgeben.</p>';
+          const avg = rv.reduce((x, y) => x + y.s, 0) / rv.length;
+          return `<div class="avg"><b>${num(Math.round(avg * 10) / 10)}</b><span class="stars">${stars(avg)}</span><small>${rv.length} ${rv.length === 1 ? 'Bewertung' : 'Bewertungen'}</small></div>`
+            + rv.filter(x => x.c).slice(-5).reverse().map(x => `<div class="rvitem"><span class="stars">${stars(x.s)}</span><p>${esc(x.c)}</p></div>`).join(''); })()}
+        <div class="gap"></div>
       </div></div>
     <div class="cta"><div><small>${n} ${n === 1 ? 'Portion' : 'Portionen'}</small><strong>${eur(c.total)}</strong></div>
       <button class="btn" data-a="${editing ? 'doneEdit' : 'addPlan'}">${editing ? 'Fertig' : 'Zum Wochenplan'}</button></div></div>`;
@@ -596,6 +601,20 @@ function vList() {
     <div class="foot tight"><button class="btn block" data-a="orderOpen" ${empty ? 'disabled' : ''}>Bestellen · ${eur(sh.total + fee)}</button></div>${tabbar('list')}</div>`;
 }
 
+// ---------------------------------------------------------------- Bewertungen (nur Test: localStorage)
+const lsGet = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) || def; } catch (e) { return def; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const reviewsOf = id => lsGet('mealo_reviews', {})[id] || [];
+const askedRecently = id => Date.now() - (lsGet('mealo_asked', {})[id] || 0) < 864e5;   // 1 Tag
+function askReview(id) {
+  if (!id || askedRecently(id)) return false;
+  state.sheet = { type: 'review', id, stars: 0, text: '' };
+  return true;
+}
+function stars(avg) { const r = Math.round(avg); return '★'.repeat(r) + '☆'.repeat(5 - r); }
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const SWAP_FILTERS = [['schnell', 'Schnell'], ['guenstig', 'Günstig'], ['protein', 'Viel Protein']];
+
 // ---------------------------------------------------------------- Bottom Sheets
 function vSheet() {
   const s = state.sheet;
@@ -610,11 +629,30 @@ function vSheet() {
     }).join('');
     inner = `<h2>Für welchen Tag?</h2><p class="muted">${entryName(s.cfg)} · ${s.cfg.portions} ${s.cfg.portions === 1 ? 'Portion' : 'Portionen'}</p>${rows}`;
   } else if (s.type === 'swap') {
-    const rows = DISHES.filter(d => d.group === who() && avail(d)).map(d => {
-      const c = calc(d, defaultConfig(d));
-      return `<button class="srow" data-a="swapPick" data-v="${d.id}"><b>${d.name}</b><span>${eur(c.cost)} / Portion</span></button>`;
-    }).join('');
-    inner = `<h2>Gericht tauschen</h2>${rows}`;
+    const cur = state.plan.find(e => e.id === s.id), curD = dishOf(cur.dishId), curC = calc(curD, defaultConfig(curD)).cost;
+    const ath = who() === 'athlet';
+    const all = DISHES.filter(d => d.group === who() && avail(d)).map(d => ({ d, c: calc(d, defaultConfig(d)), t: minTime(d) }));
+    const sorted = all.map(x => x.c.cost).sort((p, q) => p - q), med = sorted[Math.floor((sorted.length - 1) / 2)];
+    const f = s.f || [];
+    const shown = all.filter(x => (!f.includes('schnell') || x.t <= 20) && (!f.includes('guenstig') || x.c.cost <= med) && (!f.includes('protein') || x.c.prot >= 30));
+    const chips = SWAP_FILTERS.map(([k, t]) => `<button class="chip ${f.includes(k) ? 'on' : ''}" data-a="swapF" data-v="${k}">${t}</button>`).join('');
+    const cards = shown.map(({ d, c, t }) => {
+      const diff = c.cost - curC, isCur = d.id === curD.id;
+      const badge = isCur ? '<span class="sbadge cur">aktuell</span>' : Math.abs(diff) < 0.005 ? '<span class="sbadge eq">gleich teuer</span>'
+        : diff < 0 ? '<span class="sbadge cheap">günstiger</span>' : `<span class="sbadge more">+${eur(diff)}</span>`;
+      return `<button class="scard ${isCur ? 'cur' : ''} ${s.picked === d.id ? 'picked' : ''}" data-a="swapPick" data-v="${d.id}">
+        <span class="sthumb" style="--h:${d.hue}">${d.emoji}</span>
+        <span class="sinfo"><b>${d.name}</b><small>⏱ ${t} Min.${ath ? ` · ${num(c.kcal)} kcal · ${num(c.prot)} g Protein` : ''}</small>${badge}</span>
+        <span class="sprice"><strong>${eur(c.cost)}</strong><small>pro Portion</small></span></button>`;
+    }).join('') || '<p class="muted">Kein Gericht passt zu diesem Filter.</p>';
+    inner = `<h2>Gericht tauschen</h2><p class="muted">Aktuell: ${curD.name} · ${cur.day === ONE ? 'Einzeln' : cur.day}</p>
+      <div class="chips swapchips">${chips}</div><div class="scards">${cards}</div>`;
+  } else if (s.type === 'review') {
+    const d = dishOf(s.id);
+    inner = `<div class="review"><h2>Wie war's?</h2><p class="muted">${d.name}</p>
+      <div class="starrow">${[1, 2, 3, 4, 5].map(n => `<button class="star ${n <= s.stars ? 'on' : ''}" data-a="star" data-v="${n}" aria-label="${n} Sterne">★</button>`).join('')}</div>
+      <textarea id="rvc" rows="3" maxlength="200" placeholder="Kommentar (optional)">${esc(s.text)}</textarea>
+      <div class="two"><button class="btn ghost" data-a="rvLater">Später</button><button class="btn" data-a="rvSend" ${s.stars ? '' : 'disabled'}>Senden</button></div></div>`;
   } else if (s.type === 'order') {
     const sh = shopping(), fee = deliveryFee(sh.total);
     if (state.orderDone) {
@@ -658,7 +696,7 @@ function vCook() {
       <div class="cprog">${list.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</div>
       <h1 class="cooktxt">${st.text}</h1>${timer}${need}</div>
     <div class="foot stack">
-      <button class="btn big block" data-a="${last ? 'cookEnd' : 'cookNext'}">${last ? 'Fertig – guten Appetit!' : 'Weiter'}</button>
+      <button class="btn big block" data-a="${last ? 'cookDone' : 'cookNext'}">${last ? 'Fertig – guten Appetit!' : 'Weiter'}</button>
       ${i > 0 ? '<button class="btn ghost big block second" data-a="cookPrev">Zurück</button>' : ''}</div></div>`;
 }
 // Bildschirm wach halten (Wake Lock); wenn der Browser es nicht kann, einfach ignorieren
@@ -806,6 +844,16 @@ function act(a, v) {
     case 'tstop': timerStop(); break;
     case 'cookNext': state.cookI++; state.anim = true; break;
     case 'cookPrev': state.cookI = Math.max(0, state.cookI - 1); state.anim = true; state.back = true; break;
+    case 'cookDone': timerStop(); lockOff(); go('dish'); if (askReview(state.draft.dishId)) render(); return;
+    case 'star': state.sheet.stars = +v; break;
+    case 'rvLater': { const m = lsGet('mealo_asked', {}); m[state.sheet.id] = Date.now(); lsSet('mealo_asked', m); state.sheet = null; break; }
+    case 'rvSend': {
+      const id = state.sheet.id, m = lsGet('mealo_asked', {}), r = lsGet('mealo_reviews', {});
+      m[id] = Date.now(); lsSet('mealo_asked', m);
+      (r[id] = r[id] || []).push({ s: state.sheet.stars, c: state.sheet.text.trim(), t: Date.now() }); lsSet('mealo_reviews', r);
+      state.sheet = null; break;
+    }
+    case 'swapF': { const sh = state.sheet; sh.f = sh.f || []; sh.f = sh.f.includes(v) ? sh.f.filter(x => x !== v) : sh.f.concat(v); break; }
     case 'cookEnd': timerStop(); lockOff(); go('dish'); return;
     case 'back': go(state.editing ? 'plan' : 'home'); return;
     case 'variant': state.draft.variant = v; state.draft.off = []; break;
@@ -829,7 +877,12 @@ function act(a, v) {
     // --- Plan
     case 'openEntry': state.draft = state.plan.find(e => e.id === +v); state.editing = +v; go('dish'); return;
     case 'swapOpen': state.sheet = { type: 'swap', id: +v }; break;
-    case 'swapPick': swapEntry(state.plan.find(e => e.id === state.sheet.id), v); state.sheet = null; break;
+    case 'swapPick': {
+      const sh = state.sheet; if (sh.picked) return;
+      sh.picked = v; render();                       // kurze Auswahl-Animation, dann tauschen
+      setTimeout(() => { if (state.sheet === sh) { swapEntry(state.plan.find(e => e.id === sh.id), v); state.sheet = null; render(); } }, 380);
+      return;
+    }
     case 'remove': state.plan = state.plan.filter(e => e.id !== +v); break;
     case 'regen': buildPlan(true); toast('Neuer Vorschlag'); break;
 
@@ -843,7 +896,11 @@ function act(a, v) {
     case 'orderOpen': state.sheet = { type: 'order' }; state.orderDone = false; break;
     case 'slot': state.slot = +v; break;
     case 'orderGo': state.orderDone = true; state.orderNo = '#MEA-' + (1000 + Math.floor(Math.random() * 9000)); break;
-    case 'orderClose': state.sheet = null; state.orderDone = false; break;
+    case 'orderClose': {
+      state.sheet = null; state.orderDone = false;
+      const e = state.plan.find(x => !askedRecently(x.dishId)); if (e) askReview(e.dishId);
+      break;
+    }
   }
   render();
 }
@@ -859,6 +916,8 @@ app.addEventListener('input', e => {
     state.setup.budget = +e.target.value;
     document.getElementById('bval').textContent = num(state.setup.budget);
     document.getElementById('bhint').textContent = '≈ ' + eur(state.setup.budget / 7) + ' pro Tag';
+  } else if (e.target.id === 'rvc') {
+    state.sheet.text = e.target.value;
   } else if (e.target.id === 'dsearch') {
     document.getElementById('sugg').innerHTML = suggest(e.target.value)
       .map(x => `<button class="chip" data-a="dadd" data-v="${x.token}">${x.label}</button>`).join('');
