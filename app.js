@@ -21,7 +21,7 @@ const GOAL_LABEL = Object.fromEntries(GOALS);
 
 // ---------------------------------------------------------------- State
 const state = {
-  cookI: 0, timer: null, lock: null,
+  cookI: 0, timers: [], tmOpen: null, tmSeq: 0, lock: null,
   screen: 'splash',
   anim: true,
   setup: {
@@ -678,21 +678,27 @@ function vSheet() {
 const mmss = ms => { const t = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 function vCook() {
   const cfg = state.draft, d = dishOf(cfg.dishId), rc = recipeOf(d, cfg), list = rc.steps;
-  const i = Math.min(state.cookI, list.length - 1), st = list[i], last = i === list.length - 1, tm = state.timer;
+  const i = Math.min(state.cookI, list.length - 1), st = list[i], last = i === list.length - 1;
   const need = st.chips.length ? `<div class="need"><small>Das brauchst du</small>${st.chips.map(c =>
     `<div class="nrow"><span>${c.swap ? '⇄ ' : ''}${c.name}</span><b>${c.qty}</b></div>`).join('')}</div>` : '';
   let timer = '';
   if (st.min) {
-    if (tm && tm.i === i) timer = tm.done
-      ? `<div class="timer done"><b>Zeit ist um!</b><button class="btn ghost small" data-a="tstop">OK</button></div>`
-      : `<div class="timer run"><b id="tm">${mmss(tm.end - Date.now())}</b><button class="btn ghost small" data-a="tstop">Stopp</button></div>`;
-    else timer = `<button class="btn ghost block timerbtn" data-a="tstart" data-v="${st.min}">⏱ Timer starten · ${st.min} Min.</button>`;
+    const mine = state.timers.find(t => t.i === i && t.dish === d.id);
+    timer = mine
+      ? `<p class="tnote">⏰ Timer für diesen Schritt ${mine.done ? 'ist fertig' : mine.paused ? 'pausiert' : 'läuft'} – oben antippen.</p>`
+      : `<button class="btn ghost block timerbtn" data-a="tstart" data-v="${st.min}" data-i="${i}">⏱ Timer starten · ${st.min} Min.</button>`;
   }
-  const other = tm && tm.i !== i ? `<div class="tbanner ${tm.done ? 'done' : ''}">⏱ Schritt ${tm.i + 1}: <b id="tm2">${tm.done ? 'Zeit ist um!' : mmss(tm.end - Date.now())}</b>
-    <button data-a="tstop">✕</button></div>` : '';
+  const bar = state.timers.length ? `<div class="tbar">${state.timers.map(t => {
+    const open = state.tmOpen === t.id && !t.done;
+    return `<div class="tcard ${t.done ? 'done' : t.paused ? 'paused' : ''}">
+      <button class="thead" data-a="tap" data-v="${t.id}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M5 4 2.5 6.5M19 4l2.5 2.5"/></svg>
+        <span class="tl">${t.done ? t.label + ' ist fertig!' : t.label}</span>
+        <b id="tm-${t.id}">${t.done ? 'Tippen' : mmss(t.paused ? t.left : t.end - Date.now())}</b></button>
+      ${open ? `<div class="tmenu"><button data-a="tpause" data-v="${t.id}">${t.paused ? '▶ Weiter' : '⏸ Pause'}</button><button data-a="tcancel" data-v="${t.id}">✕ Abbrechen</button></div>` : ''}</div>`;
+  }).join('')}</div>` : '';
   return `<div class="screen enter setup cook"><header class="hdr"><button class="icon" data-a="cookEnd" aria-label="Beenden">←</button>
       <span class="hdr-title">${d.name}</span><span class="spacer"></span></header>
-    ${other}
+    ${bar}
     <div class="scroll pad"><p class="step-n">Schritt ${i + 1} von ${list.length}${state.lock ? ' · Display bleibt an' : ''}</p>
       <div class="cprog">${list.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</div>
       <h1 class="cooktxt">${st.text}</h1>${timer}${need}</div>
@@ -713,29 +719,43 @@ async function lockOn() {
 function lockOff() { try { if (state.lock) state.lock.release(); } catch (e) {} state.lock = null; }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state.screen === 'cook') lockOn(); });
 
-// Timer: ein Timer gleichzeitig, läuft auch weiter, wenn man zum nächsten Schritt geht
+// Timer: beliebig viele gleichzeitig; laufen weiter beim Schrittwechsel und beim Verlassen des Kochmodus
 let tickId = 0;
 function beep() {
   try {
-    if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
-    const ac = new (window.AudioContext || window.webkitAudioContext)(), o = ac.createOscillator(), g = ac.createGain();
-    o.connect(g); g.connect(ac.destination); o.frequency.value = 880; g.gain.value = 0.15;
-    o.start(); o.stop(ac.currentTime + 0.6);
+    if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 300]);
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.35].forEach(dt => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.connect(g); g.connect(ac.destination); o.frequency.value = 880; g.gain.value = 0.15;
+      o.start(ac.currentTime + dt); o.stop(ac.currentTime + dt + 0.25);
+    });
   } catch (e) {}
 }
 function tick() {
-  const t = state.timer;
-  if (!t || t.done) { clearInterval(tickId); tickId = 0; return; }
-  const left = t.end - Date.now();
-  if (left <= 0) { t.done = true; clearInterval(tickId); tickId = 0; beep(); render(); return; }
-  ['tm', 'tm2'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = mmss(left); });
+  let ended = false;
+  state.timers.forEach(t => {
+    if (t.done || t.paused) return;
+    const left = t.end - Date.now();
+    if (left <= 0) { t.done = true; ended = true; return; }
+    const el = document.getElementById('tm-' + t.id); if (el) el.textContent = mmss(left);
+  });
+  if (ended) { beep(); render(); }
+  if (!state.timers.some(t => !t.done && !t.paused)) { clearInterval(tickId); tickId = 0; }
 }
-function timerStart(min) {
-  clearInterval(tickId);
-  state.timer = { i: state.cookI, end: Date.now() + min * 60000, done: false };
-  tickId = setInterval(tick, 250);
+function timerStart(min, i) {
+  const d = dishOf(state.draft.dishId), st = recipeOf(d, state.draft).steps[i];
+  const label = st.chips.length ? st.chips[0].name : 'Schritt ' + (i + 1);
+  state.timers.push({ id: ++state.tmSeq, dish: d.id, i, label, end: Date.now() + min * 60000, left: min * 60000, paused: false, done: false });
+  if (!tickId) tickId = setInterval(tick, 250);
 }
-function timerStop() { clearInterval(tickId); tickId = 0; state.timer = null; }
+function timerPause(id) {
+  const t = state.timers.find(x => x.id === id); if (!t || t.done) return;
+  if (t.paused) { t.end = Date.now() + t.left; t.paused = false; if (!tickId) tickId = setInterval(tick, 250); }
+  else { t.left = Math.max(0, t.end - Date.now()); t.paused = true; }
+}
+function timerCancel(id) { state.timers = state.timers.filter(t => t.id !== id); if (state.tmOpen === id) state.tmOpen = null; }
+function timersClear() { state.timers = []; state.tmOpen = null; clearInterval(tickId); tickId = 0; }
 
 // ---------------------------------------------------------------- Rendern
 let lastKey = '', lastSheet = '';
@@ -840,12 +860,14 @@ function act(a, v) {
 
     // --- Gericht-Seite
     case 'jump': { const el = document.getElementById(v); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-    case 'cook': state.cookI = 0; timerStop(); lockOn(); go('cook'); return;
-    case 'tstart': timerStart(+v); break;
-    case 'tstop': timerStop(); break;
+    case 'cook': state.cookI = 0; lockOn(); go('cook'); return;
+    case 'tstart': timerStart(+v, state.cookI); break;
+    case 'tap': { const t = state.timers.find(x => x.id === +v); if (t && t.done) timerCancel(+v); else state.tmOpen = state.tmOpen === +v ? null : +v; break; }
+    case 'tpause': timerPause(+v); state.tmOpen = null; break;
+    case 'tcancel': timerCancel(+v); break;
     case 'cookNext': state.cookI++; state.anim = true; break;
     case 'cookPrev': state.cookI = Math.max(0, state.cookI - 1); state.anim = true; state.back = true; break;
-    case 'cookDone': timerStop(); lockOff(); go('dish'); if (askReview(state.draft.dishId)) render(); return;
+    case 'cookDone': timersClear(); lockOff(); go('dish'); if (askReview(state.draft.dishId)) render(); return;
     case 'star': state.sheet.stars = +v; break;
     case 'rvLater': { const m = lsGet('mealo_asked', {}); m[state.sheet.id] = Date.now(); lsSet('mealo_asked', m); state.sheet = null; break; }
     case 'rvSend': {
@@ -855,7 +877,7 @@ function act(a, v) {
       state.sheet = null; break;
     }
     case 'swapF': { const sh = state.sheet; sh.f = sh.f || []; sh.f = sh.f.includes(v) ? sh.f.filter(x => x !== v) : sh.f.concat(v); break; }
-    case 'cookEnd': timerStop(); lockOff(); go('dish'); return;
+    case 'cookEnd': lockOff(); go('dish'); return;
     case 'back': go(state.editing ? 'plan' : 'home'); return;
     case 'variant': state.draft.variant = v; state.draft.off = []; break;
     case 'portion': state.draft.portions = Math.min(12, Math.max(1, state.draft.portions + +v)); break;
