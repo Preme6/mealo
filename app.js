@@ -1,0 +1,756 @@
+"use strict";
+// app.js – Mealo Klick-Prototyp
+// Ablauf: splash → login → setup (8 Schritte) → home → dish → plan → list
+// Alles liegt im Speicher (kein Backend). Rendern = HTML-Strings,
+// Klicks laufen zentral über data-a="aktion" data-v="wert" in act().
+
+const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+const ONE = 'Einzeln'; // Pseudo-Tag für einzelne Gerichte außerhalb der Woche
+const GROUP_LABEL = { familie: 'Familie', single: 'Nur ich', athlet: 'Training' };
+const CATS = ['Obst & Gemüse', 'Fleisch & Fisch', 'Kühlregal', 'Brot & Backwaren', 'Trocken & Konserven', 'Tiefkühl'];
+const DEFAULT_BUDGET = { single: 45, familie: 120, athlet: 65 };
+const SLOTS = ['Heute 18–20 Uhr', 'Morgen 08–10 Uhr', 'Morgen 18–20 Uhr'];
+const MEAT = ['schwein', 'rind', 'lamm', 'gefluegel'], SEA = ['fisch', 'krebs', 'weich'];
+
+const DIETS = [['alles', 'Alles'], ['vegetarisch', 'Vegetarisch'], ['vegan', 'Vegan'], ['pescetarisch', 'Pescetarisch'], ['keto', 'Keto'],
+  ['halal', 'Halal'], ['ohne_schwein', 'Ohne Schwein'], ['ohne_rind', 'Ohne Rind'], ['ohne_lamm', 'Ohne Lamm'], ['ohne_saat', 'Ohne Saatenöle']];
+const QUICK = ['Fisch', 'Meeresfrüchte', 'Oliven', 'Gurken', 'Zwiebeln', 'Knoblauch', 'Pilze', 'Koriander', 'Paprika', 'Tomaten', 'Ingwer', 'Avocado'];
+const GOALS = [['lowcarb', 'Low Carb'], ['lowfat', 'Wenig Fett'], ['lowsugar', 'Weniger Zucker'], ['protein', 'High Protein'],
+  ['kalarm', 'Kalorienarm'], ['schnell', 'Schnell (unter 20 Min)'], ['guenstig', 'Günstig']];
+const GOAL_LABEL = Object.fromEntries(GOALS);
+
+// ---------------------------------------------------------------- State
+const state = {
+  screen: 'splash',
+  anim: true,
+  setup: {
+    step: 0, page: null, who: 'single', people: 4, budget: 45, days: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'],
+    diet: [],              // leer = "Alles"
+    allergy: 'nein', allergens: [],
+    dislikes: [],          // Suchwörter in Kleinbuchstaben, z.B. 'zwiebeln'
+    goals: [],
+    tools: ['herd', 'backofen', 'airfryer', 'mikrowelle', 'mixer', 'wasserkocher']
+  },
+  filter: 'alle',
+  pantry: false,        // "Vorrat mitrechnen" (Salz, Öl ...) im Portionspreis
+  plan: [],             // Einträge: {id, day, dishId, variant, portions, off:[], on:[]}
+  nextId: 1,
+  draft: null,          // Konfiguration, die gerade auf der Gericht-Seite bearbeitet wird
+  editing: null,        // Plan-Eintrag-ID, falls aus dem Plan geöffnet
+  shopOff: {},          // Zutaten, die der Nutzer aus dem Warenkorb nimmt (hat er schon)
+  shopPantry: {},       // Vorrats-Zutaten, die doch gekauft werden
+  sheet: null,
+  slot: 0,
+  orderDone: false,
+  orderNo: ''
+};
+
+// ---------------------------------------------------------------- Helfer
+const app = document.getElementById('app');
+const eur = n => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+const num = n => Math.round(n).toLocaleString('de-DE');
+const dishOf = id => DISHES.find(d => d.id === id);
+const clone = o => JSON.parse(JSON.stringify(o));
+const who = () => state.setup.who || 'familie';
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const toggle = (arr, v) => { const i = arr.indexOf(v); i < 0 ? arr.push(v) : arr.splice(i, 1); };
+
+// Menge schön ausgeben: 5er-Schritte bei g/ml, Brüche bei Stück
+function fmtQty(q, u) {
+  if (u === 'g' || u === 'ml') {
+    const r = q < 20 ? Math.round(q * 2) / 2 : Math.round(q / 5) * 5;
+    if (r >= 1000) return (r / 1000).toLocaleString('de-DE', { maximumFractionDigits: 2 }) + (u === 'g' ? ' kg' : ' l');
+    return r.toLocaleString('de-DE') + ' ' + u;
+  }
+  const r = Math.max(0.25, Math.round(q * 4) / 4), w = Math.floor(r);
+  const f = { 0: '', 0.25: '¼', 0.5: '½', 0.75: '¾' }[r - w];
+  const unit = u === 'Zehe' ? (r > 1 ? 'Zehen' : 'Zehe') : 'Stk';
+  return (w ? w : '') + f + ' ' + unit;
+}
+
+// ---------------------------------------------------------------- Regeln (Ernährung, Allergien, Abneigungen)
+let rKey = '', rCache = null, resCache = {};
+function R() {
+  const s = state.setup;
+  const key = JSON.stringify([s.diet, s.allergy, s.allergens, s.dislikes]);
+  if (key !== rKey) {
+    rKey = key; resCache = {};
+    const kinds = new Set(), al = new Set();
+    let carb = false, saat = false;
+    const ADD = {
+      vegetarisch: MEAT.concat(SEA), vegan: MEAT.concat(SEA, ['ei', 'milch', 'honig']), pescetarisch: MEAT,
+      halal: ['schwein', 'alk'], ohne_schwein: ['schwein'], ohne_rind: ['rind'], ohne_lamm: ['lamm']
+    };
+    s.diet.forEach(d => { (ADD[d] || []).forEach(x => kinds.add(x)); if (d === 'keto') carb = true; if (d === 'ohne_saat') saat = true; });
+    if (s.allergy === 'ja') s.allergens.forEach(a => al.add(a));
+    rCache = { kinds, al, carb, saat, dis: s.dislikes.slice() };
+  }
+  return rCache;
+}
+
+// Einfache Wortstämme, damit "Gurken" auch "Salatgurke/Gurke" findet
+const stem = w => w.toLowerCase().trim().replace(/(en|n|e|s)$/, '');
+function matches(k, tok) {
+  const i = ING[k];
+  if (tok === 'fisch') return i.kd.includes('fisch');
+  if (tok === 'meeresfrüchte') return i.kd.includes('krebs') || i.kd.includes('weich');
+  const t = tok.split(/\s+/).filter(Boolean).map(stem);
+  return t.length > 0 && t.every(x => x.length > 1 && i.w.some(w => stem(w) === x));
+}
+// '' = ok, 'rule' = Allergie/Ernährung verletzt, 'dislike' = mag der Nutzer nicht
+function reason(k) {
+  const i = ING[k], r = R();
+  if (i.al.some(a => r.al.has(a)) || i.kd.some(x => r.kinds.has(x)) || (r.carb && i.carb) || (r.saat && i.saat)) return 'rule';
+  if (r.dis.some(t => matches(k, t))) return 'dislike';
+  return '';
+}
+// Eine Zeile prüfen: ok / weglassen / tauschen / Gericht unmöglich
+function fixLine(k, q, opt) {
+  const why = reason(k);
+  if (!why) return { ok: true, use: k, q };
+  if (why === 'dislike' && opt) return { drop: true };            // Abneigung + weglassbar → einfach weg
+  for (const a of ING[k].alt || []) {                             // sonst Ersatz suchen (z.B. Hähnchen → Pute/Rind/Tofu)
+    const ak = Array.isArray(a) ? a[0] : a, f = Array.isArray(a) ? a[1] : 1;
+    if (!reason(ak)) return { ok: true, use: ak, q: q * f };
+  }
+  if (opt) return { drop: true };
+  return { ok: false };                                           // nicht lösbar → Gericht wird nicht gezeigt
+}
+// Gericht + Variante für diesen Nutzer auflösen (gecacht)
+function resolve(d, vid) {
+  R();
+  const key = d.id + '|' + vid;
+  if (resCache[key]) return resCache[key];
+  const v = d.variants ? d.variants.find(x => x.id === vid) : null;
+  const out = { ok: true, lines: [], omitted: [], swaps: [], extras: [], variant: v };
+  for (const [k, q, f] of d.base.concat(v ? v.ing : [])) {
+    const opt = f === 'opt', x = fixLine(k, q, opt);
+    if (x.drop) { out.omitted.push(k); continue; }
+    if (!x.ok) { out.ok = false; break; }
+    out.lines.push({ k, use: x.use, q: x.q, opt, extra: false });
+    if (x.use !== k) out.swaps.push([k, x.use]);
+  }
+  // Extras: nur anbieten, was keine Regel verletzt
+  out.extras = d.extras.filter(a => !reason(a[0])).map(a => ({ k: a[0], use: a[0], q: a[1], opt: true, extra: true }));
+  resCache[key] = out;
+  return out;
+}
+const okVariants = d => d.variants ? d.variants.filter(v => resolve(d, v.id).ok) : (resolve(d, null).ok ? [null] : []);
+const toolsOk = d => d.eq.some(set => set.every(t => state.setup.tools.includes(t)));
+const avail = d => toolsOk(d) && okVariants(d).length > 0;
+const timeOf = (d, vid) => { const v = d.variants ? d.variants.find(x => x.id === vid) : null; return v ? v.time : d.time; };
+const minTime = d => Math.min(...okVariants(d).map(v => timeOf(d, v ? v.id : null)));
+const variantOf = (d, cfg) => d.variants ? d.variants.find(v => v.id === cfg.variant) : null;
+function entryName(e) { const d = dishOf(e.dishId), v = variantOf(d, e); return d.name + (v ? ' ' + v.name : ''); }
+
+// ---------------------------------------------------------------- Rechenlogik
+// Aktive Zeilen = aufgelöste Basis minus vom Nutzer abgewählt, plus gewählte Extras
+function activeLines(d, cfg) {
+  const res = resolve(d, cfg.variant);
+  return res.lines.filter(l => !cfg.off.includes(l.k)).concat(res.extras.filter(l => cfg.on.includes(l.k)));
+}
+// Anteilspreis pro Portion (Packpreis anteilig); Vorrat zählt nur, wenn aktiviert
+function lineCost(l) {
+  const i = ING[l.use];
+  return (i.pantry && !state.pantry) ? 0 : i.price * l.q / i.pack;
+}
+function calc(d, cfg) {
+  let cost = 0, prot = 0, kcal = 0;
+  activeLines(d, cfg).forEach(l => {
+    const i = ING[l.use];
+    cost += lineCost(l); prot += i.prot * l.q / i.per; kcal += i.kcal * l.q / i.per;
+  });
+  return { cost, prot, kcal, total: cost * cfg.portions };
+}
+// Abgeleitete Tags eines Gerichts (Ernährung, Allergene, Ziele)
+function info(d, cfg) {
+  const lines = activeLines(d, cfg), c = calc(d, cfg), kd = new Set(), al = new Set();
+  lines.forEach(l => { ING[l.use].kd.forEach(x => kd.add(x)); ING[l.use].al.forEach(a => al.add(a)); });
+  const meat = MEAT.some(x => kd.has(x)), fish = SEA.some(x => kd.has(x));
+  const diet = meat ? 'Fleisch' : fish ? 'Fisch' : (kd.has('ei') || kd.has('milch') || kd.has('honig')) ? 'Vegetarisch' : 'Vegan';
+  const goals = [];
+  if (!lines.some(l => ING[l.use].carb)) goals.push('lowcarb');
+  if (c.prot >= 30) goals.push('protein');
+  if (c.kcal <= 550) goals.push('kalarm');
+  if (minTime(d) <= 20) goals.push('schnell');
+  if (c.cost <= 2.2) goals.push('guenstig');
+  (d.goals || []).forEach(g => goals.push(g));
+  return { diet, meat, fish, al: [...al], goals, c };
+}
+
+function defaultConfig(d) {
+  const ok = okVariants(d);
+  return { dishId: d.id, variant: ok.length && ok[0] ? ok[0].id : null, portions: who() === 'familie' ? state.setup.people : 1, off: [], on: [] };
+}
+
+// ---------------------------------------------------------------- Wochenplan
+const sortedPlan = () => state.plan.slice().sort((a, b) => (DAYS.indexOf(a.day) + 1 || 99) - (DAYS.indexOf(b.day) + 1 || 99) || a.id - b.id);
+
+function swapEntry(e, dishId) {
+  const cfg = defaultConfig(dishOf(dishId));
+  Object.assign(e, { dishId, variant: cfg.variant, off: [], on: [] });
+}
+
+// Plan aus den Setup-Antworten bauen: nur passende Gerichte, bewerten, auf Tage verteilen, Budget prüfen
+function buildPlan(shuffle) {
+  const s = state.setup;
+  const days = DAYS.filter(d => s.days.includes(d));
+  let pool = DISHES.filter(d => d.group === s.who && avail(d));
+  if (!pool.length) pool = DISHES.filter(avail);                  // Notlösung: auch andere Profile
+  if (!pool.length) { state.plan = []; return; }
+
+  const info0 = pool.map(d => { const cfg = defaultConfig(d); return { d, cfg, i: info(d, cfg) }; });
+  const costs = info0.map(x => x.i.c.cost), mn = Math.min(...costs), mx = Math.max(...costs);
+  info0.forEach((x, n) => {
+    let sc = shuffle ? Math.random() * 1.5 : 0;
+    s.goals.forEach(g => { if (x.i.goals.includes(g)) sc += 2; });   // jedes erfüllte Ziel zählt
+    sc += mx === mn ? 0 : (1 - (costs[n] - mn) / (mx - mn)) * 0.3;   // bei Gleichstand: lieber günstig
+    x.score = sc - n * 0.001;
+  });
+  info0.sort((a, b) => b.score - a.score);
+  state.plan = days.map((day, n) => Object.assign({ id: state.nextId++, day }, clone(info0[n % info0.length].cfg)));
+
+  // Budget: teuerstes Gericht so lange durch das günstigste ersetzen, bis es passt
+  const cheapest = info0.slice().sort((a, b) => a.i.c.cost - b.i.c.cost)[0];
+  for (let n = 0; n < 8 && shopping().total > s.budget; n++) {
+    const cand = state.plan.filter(e => e.dishId !== cheapest.d.id)
+      .sort((a, b) => calc(dishOf(b.dishId), b).total - calc(dishOf(a.dishId), a).total)[0];
+    if (!cand) break;
+    swapEntry(cand, cheapest.d.id);
+  }
+}
+
+// ---------------------------------------------------------------- Einkaufsliste
+// Alle Plan-Einträge zusammenführen (nach tatsächlich genutzter Zutat), auf echte Packungen aufrunden.
+// Weggelassene Zutaten kommen gar nicht erst vor → Liste und Preis passen sich an.
+function shopping() {
+  const need = {};
+  state.plan.forEach(e => activeLines(dishOf(e.dishId), e).forEach(l => { need[l.use] = (need[l.use] || 0) + l.q * e.portions; }));
+  const items = Object.keys(need).map(k => {
+    const i = ING[k], q = need[k], packs = Math.max(1, Math.ceil(q / i.pack - 1e-6));
+    const inCart = i.pantry ? !!state.shopPantry[k] : !state.shopOff[k];
+    return { k, i, q, packs, price: packs * i.price, used: q / i.pack * i.price, inCart };
+  });
+  const cart = items.filter(x => x.inCart);
+  return { items, total: cart.reduce((a, x) => a + x.price, 0), used: cart.reduce((a, x) => a + x.used, 0), count: cart.length };
+}
+const deliveryFee = total => total >= 60 || total === 0 ? 0 : 4.9;
+
+function listText() {
+  const sh = shopping();
+  const out = ['Mealo Einkaufsliste', ''];
+  CATS.forEach(c => {
+    const rows = sh.items.filter(x => !x.i.pantry && x.i.cat === c && x.inCart);
+    if (!rows.length) return;
+    out.push(c.toUpperCase());
+    rows.forEach(x => out.push('- ' + x.i.n + ': ' + fmtQty(x.q, x.i.u) + ' (' + x.packs + ' × ' + fmtQty(x.i.pack, x.i.u) + ', ' + eur(x.price) + ')'));
+    out.push('');
+  });
+  const pan = sh.items.filter(x => x.i.pantry && x.inCart);
+  if (pan.length) { out.push('VORRAT'); pan.forEach(x => out.push('- ' + x.i.n + ' (' + eur(x.price) + ')')); out.push(''); }
+  out.push('Summe: ' + eur(sh.total));
+  return out.join('\n');
+}
+
+// ---------------------------------------------------------------- Views
+const logoHTML = cls => `<div class="logo ${cls || ''}">mealo<i class="dot"></i></div>`;
+
+function vSplash() {
+  return `<div class="screen splash enter"><div class="splash-mid">${logoHTML('big')}<p class="tag">Vom Gericht zum Preis in zwei Tippern.</p></div></div>`;
+}
+
+function vLogin() {
+  return `<div class="screen enter"><div class="scroll pad">
+      ${logoHTML('mt dark')}
+      <h1>Willkommen.</h1>
+      <p class="lead">Melde dich an – oder tipp einfach irgendwas ein. Das hier ist ein Prototyp.</p>
+      <label class="fld">E-Mail<input type="email" placeholder="du@beispiel.de" autocomplete="off"></label>
+      <label class="fld">Passwort<input type="password" placeholder="••••••••" autocomplete="off"></label>
+      <button class="btn block" data-a="login">Anmelden</button>
+      <button class="link" data-a="login">Weiter ohne Konto</button>
+    </div></div>`;
+}
+
+// Setup: 3 Pflicht-Screens (0 who, 1 budget, 2 allergy), dann 3 = "Fertig!", 4 = "Mehr anpassen".
+// Die Detail-Seiten (days, diet, dis, goals, tools) öffnen sich aus "Mehr anpassen" (setup.page).
+// Vorschau für den "Fertig!"-Screen: Plan wie gewohnt bauen, Ergebnis lesen, State zurücksetzen
+function previewPlan() {
+  const keep = state.plan, id = state.nextId;
+  buildPlan(false);
+  const plan = sortedPlan(), total = shopping().total;
+  state.plan = keep; state.nextId = id;
+  return { plan, total };
+}
+const STEP_COUNT = 3, REQ = ['who', 'budget', 'allergy', 'done', 'more'];
+function setupSummary() {
+  const s = state.setup;
+  return {
+    diet: s.diet.length ? s.diet.map(k => DIETS.find(d => d[0] === k)[1]).join(', ') : 'Alles',
+    dis: s.dislikes.length ? s.dislikes.map(cap).join(', ') : 'Nichts ausgeschlossen',
+    goals: s.goals.length ? s.goals.map(g => GOAL_LABEL[g].replace(' (unter 20 Min)', '')).join(', ') : 'Nichts gewählt',
+    tools: s.tools.length === Object.keys(TOOLS).length ? 'Alles vorhanden' : (s.tools.map(t => TOOLS[t]).join(', ') || 'Nichts gewählt'),
+    days: s.days.length === 7 ? 'Alle 7 Tage' : (s.days.join(', ') || 'Kein Tag')
+  };
+}
+function vSetup() {
+  const s = state.setup, page = s.page || REQ[s.step];
+  const opt = (a, v, on, t, sub) => `<button class="opt ${on ? 'on' : ''}" data-a="${a}" data-v="${v}"><b>${t}</b>${sub ? `<span>${sub}</span>` : ''}</button>`;
+  const chip = (a, v, on, t) => `<button class="chip ${on ? 'on' : ''}" data-a="${a}" data-v="${v}">${t}</button>`;
+  let q = '', body = '', ok = true, kicker = '', foot = '', mid = '<span class="hdr-title">Einrichten</span>', back = 'prev';
+
+  if (page === 'who') {
+    q = 'Für wen kochst du?';
+    body = opt('who', 'single', s.who === 'single', 'Nur ich', 'Eine Portion, schnell gemacht')
+      + opt('who', 'familie', s.who === 'familie', 'Familie', 'Mehrere Personen am Tisch')
+      + opt('who', 'athlet', s.who === 'athlet', 'Ich trainiere', 'Protein und Kalorien im Blick');
+    if (s.who === 'familie') {
+      body += `<div class="stepper-row"><span>Anzahl Personen</span><div class="stepper">
+        <button data-a="people" data-v="-1">−</button><b>${s.people}</b><button data-a="people" data-v="1">+</button></div></div>`;
+    }
+  } else if (page === 'budget') {
+    q = 'Wie viel darf die Woche kosten?';
+    body = `<div class="big-num"><span id="bval">${num(s.budget)}</span> €</div>
+      <input type="range" id="budget" min="20" max="300" step="5" value="${s.budget}">
+      <div class="range-lbl"><span>20 €</span><span id="bhint">≈ ${eur(s.budget / 7)} pro Tag</span><span>300 €</span></div>`;
+  } else if (page === 'allergy') {
+    q = 'Hast du Allergien?'; ok = s.allergy === 'nein' || s.allergens.length > 0;
+    body = opt('allergy', 'nein', s.allergy === 'nein', 'Nein', '') + opt('allergy', 'ja', s.allergy === 'ja', 'Ja', 'Gerichte mit dem Allergen werden nie gezeigt – außer es gibt einen sicheren Tausch');
+    if (s.allergy === 'ja') {
+      body += '<div class="chips">' + Object.keys(ALLERGENS).map(a => chip('alg', a, s.allergens.includes(a), ALLERGENS[a])).join('') + '</div>'
+        + '<p class="hint">Prototyp: Allergen-Angaben sind Schätzwerte, nicht medizinisch verlässlich. Prüfe immer die Packung.</p>';
+    }
+  } else if (page === 'done') {
+    const pv = previewPlan(), top3 = pv.plan.slice(0, 3);
+    const whoTxt = { single: 'Nur ich', familie: 'Familie · ' + s.people + ' Personen', athlet: 'Ich trainiere' }[s.who];
+    const alg = s.allergy === 'ja' ? s.allergens.map(a => ALLERGENS[a]).join(', ') : 'Keine';
+    const over = pv.total > s.budget, pct = Math.min(100, pv.total / s.budget * 100);
+    const rows = top3.map(e => {
+      const d = dishOf(e.dishId), c = calc(d, e);
+      return `<div class="mini"><div class="thumb" style="--h:${d.hue}">${d.emoji}</div>
+        <div class="mt2"><small>${e.day}</small><b>${entryName(e)}</b></div><div class="price"><strong>${eur(c.total)}</strong></div></div>`;
+    }).join('');
+    q = '';
+    body = `<div class="done-hero"><svg class="check" viewBox="0 0 80 80"><circle cx="40" cy="40" r="34"/><path d="M24 41 l11 11 l21 -23"/></svg>
+        <h1>Fertig!</h1><p class="lead big">Dein Wochenplan steht.</p></div>
+      <div class="sumcard rise" style="--d:.5s">
+        <div><small>Für wen</small><b>${whoTxt}</b></div>
+        <div><small>Budget pro Woche</small><b>${eur(s.budget)}</b></div>
+        <div><small>Allergien</small><b>${alg}</b></div></div>
+      ${top3.length ? `<div class="prevcard rise" style="--d:.65s">
+        <div class="pt"><span>Dein Wochenplan</span><span class="deal ${over ? 'bad' : ''}"><b>${eur(pv.total)}</b> von ${eur(s.budget)}</span></div>
+        <div class="bar"><i class="${over ? 'over' : ''}" style="width:${pct}%"></i></div>
+        ${rows}${pv.plan.length > 3 ? `<p class="more-days">+ ${pv.plan.length - 3} weitere ${pv.plan.length - 3 === 1 ? 'Tag' : 'Tage'}</p>` : ''}</div>`
+        : '<p class="hint">Mit diesen Angaben passt noch kein Gericht – über „Mehr anpassen“ kannst du Einstellungen lockern.</p>'}`;
+    foot = `<div class="foot stack"><button class="btn big block" data-a="build">Plan anzeigen</button>
+      <button class="btn ghost big block second" data-a="more">Mehr anpassen</button></div>`;
+  } else if (page === 'more') {
+    const m = setupSummary();
+    q = 'Mehr anpassen';
+    const row = (p, t) => `<button class="opt link-row" data-a="openPage" data-v="${p}"><b>${t}</b><span>${m[p]}</span></button>`;
+    body = row('diet', 'Ernährung') + row('dis', 'Was magst du nicht') + row('goals', 'Worauf achtest du') + row('tools', 'Küche') + row('days', 'Tage')
+      + `<button class="link" data-a="basics">Für wen, Budget oder Allergien ändern</button>`;
+    foot = `<div class="foot"><button class="btn block" data-a="build">${state.plan.length ? 'Plan neu erstellen' : 'Plan anzeigen'}</button></div>`;
+  } else {
+    back = 'closePage';
+    if (page === 'days') {
+      q = 'An welchen Tagen kochst du?'; ok = s.days.length > 0;
+      body = '<div class="chips big">' + DAYS.map(d => chip('day', d, s.days.includes(d), d)).join('') + '</div>'
+        + `<p class="hint">${s.days.length} ${s.days.length === 1 ? 'Tag' : 'Tage'} ausgewählt</p>`;
+    } else if (page === 'diet') {
+      q = 'Wie ernährst du dich?';
+      body = '<div class="chips">' + DIETS.map(([k, t]) => chip('diet', k, k === 'alles' ? !s.diet.length : s.diet.includes(k), t)).join('') + '</div>'
+        + '<p class="hint">Mehrfachauswahl möglich. Halal = kein Schwein, kein Alkohol – das Fleisch musst du selbst als halal kaufen, das prüft Mealo nicht.</p>';
+    } else if (page === 'dis') {
+      q = 'Was magst du nicht?';
+      const quick = QUICK.map(t => t.toLowerCase()), custom = s.dislikes.filter(t => !quick.includes(t));
+      body = '<div class="chips">' + QUICK.map(t => chip('dis', t.toLowerCase(), s.dislikes.includes(t.toLowerCase()), t)).join('') + '</div>'
+        + `<div class="search"><input id="dsearch" type="text" placeholder="Andere Zutat suchen, z.B. Rosinen" autocomplete="off"><button class="btn small" data-a="dsubmit">+</button></div>`
+        + '<div id="sugg" class="sugg"></div>'
+        + (custom.length ? '<div class="chips">' + custom.map(t => `<button class="chip on" data-a="dis" data-v="${t}">${cap(t)} ✕</button>`).join('') + '</div>' : '')
+        + '<p class="hint">Zutaten werden weggelassen (und aus Einkaufsliste und Preis gestrichen). Fleisch, Fisch und Hauptzutaten werden getauscht.</p>';
+    } else if (page === 'goals') {
+      q = 'Worauf achtest du?';
+      body = '<div class="chips">' + GOALS.map(([k, t]) => chip('goal', k, s.goals.includes(k), t)).join('') + '</div>'
+        + '<p class="hint">Optional. Passende Gerichte kommen im Wochenplan zuerst.</p>';
+    } else {
+      q = 'Was hast du in der Küche?'; ok = s.tools.length > 0;
+      body = '<div class="chips">' + Object.keys(TOOLS).map(t => chip('tool', t, s.tools.includes(t), TOOLS[t])).join('') + '</div>'
+        + '<p class="hint">Nur Gerichte, die damit funktionieren, werden gezeigt. Mindestens ein Gerät muss gewählt sein.</p>';
+    }
+    foot = `<div class="foot"><button class="btn block" data-a="closePage" ${ok ? '' : 'disabled'}>Fertig</button></div>`;
+  }
+  if (REQ.indexOf(page) >= 0 && REQ.indexOf(page) < STEP_COUNT) {
+    const st = s.step;
+    mid = '<div class="prog">' + Array.from({ length: STEP_COUNT }, (_, i) => `<i class="${i <= st ? 'on' : ''}"></i>`).join('') + '</div>';
+    kicker = `<p class="step-n">Schritt ${st + 1} von ${STEP_COUNT}</p>`;
+    foot = `<div class="foot"><button class="btn block" data-a="next" ${ok ? '' : 'disabled'}>Weiter</button></div>`;
+  }
+  return `<div class="screen enter setup"><header class="hdr"><button class="icon" data-a="${back}" aria-label="Zurück">←</button>${mid}<span class="spacer"></span></header>
+    <div class="scroll pad">${kicker}${q ? `<h1>${q}</h1>` : ''}${body}</div>${foot}</div>`;
+}
+
+function tabbar(active) {
+  const n = state.plan.length, c = shopping().count;
+  const t = (k, l, badge) => `<button class="${active === k ? 'on' : ''}" data-a="tab" data-v="${k}">${l}${badge ? `<b>${badge}</b>` : ''}</button>`;
+  return `<nav class="tabs">${t('home', 'Gerichte')}${t('plan', 'Wochenplan', n)}${t('list', 'Einkauf', c)}</nav>`;
+}
+
+const photo = d => `<div class="photo" style="--h:${d.hue}"><span class="emo">${d.emoji}</span><em>Foto folgt</em></div>`;
+const swapText = res => res.swaps.map(([a, b]) => ING[a].n + ' → ' + ING[b].n);
+const omitText = res => res.omitted.map(k => ING[k].n);
+
+function vHome() {
+  const g = who(), f = state.filter;
+  const all = DISHES.filter(d => d.group === g), ok = all.filter(avail);
+  const rows = ok.map(d => { const cfg = defaultConfig(d); return { d, cfg, res: resolve(d, cfg.variant), i: info(d, cfg) }; });
+  const list = rows.filter(x => {
+    if (f === 'alle') return true;
+    if (f === 'schnell') return minTime(x.d) <= 20;
+    if (f === 'fleisch') return x.i.meat;
+    if (f === 'veggie') return x.i.diet === 'Vegan' || x.i.diet === 'Vegetarisch';
+    if (f === 'fisch') return x.i.fish;
+    return x.d.tags.includes(f);
+  });
+  const chips = [['alle', 'Alle'], ['pasta', 'Pasta'], ['reis', 'Reis'], ['fleisch', 'Fleisch'], ['veggie', 'Veggie'], ['fisch', 'Fisch'], ['schnell', 'Schnell']]
+    .map(([k, t]) => `<button class="chip ${f === k ? 'on' : ''}" data-a="filter" data-v="${k}">${t}</button>`).join('');
+  const seg = Object.keys(GROUP_LABEL).map(k => `<button class="${g === k ? 'on' : ''}" data-a="profile" data-v="${k}">${GROUP_LABEL[k]}</button>`).join('');
+  const cards = list.map(({ d, res, i }) => {
+    const c = i.c, sw = swapText(res), om = omitText(res), hit = i.goals.filter(x => state.setup.goals.includes(x));
+    return `<article class="card" data-a="openDish" data-v="${d.id}">
+      <div class="ph-wrap">${photo(d)}<b class="badge ${i.diet.toLowerCase()}">${i.diet}</b>
+        <button class="plus" data-a="quickAdd" data-v="${d.id}" aria-label="Zum Wochenplan hinzufügen">+</button></div>
+      <div class="cbody"><div class="cl"><h3>${d.name}</h3><p>${d.sub}</p>
+        <div class="meta"><span>${minTime(d)} Min.</span>${g === 'athlet' ? `<span class="strong">${num(c.prot)} g Protein</span><span>${num(c.kcal)} kcal</span>` : ''}
+          ${hit.map(x => `<span class="goal">✓ ${GOAL_LABEL[x].replace(' (unter 20 Min)', '')}</span>`).join('')}</div>
+        ${sw.length ? `<div class="notes">${sw.map(t => `<span class="note swap">⇄ ${t}</span>`).join('')}</div>` : ''}
+        ${om.length ? `<div class="notes"><span class="note">ohne ${om.join(', ')}</span></div>` : ''}</div>
+        <div class="price"><strong>${eur(c.cost)}</strong><small>pro Portion</small></div></div>
+    </article>`;
+  }).join('');
+  const hidden = all.length - ok.length;
+  const none = !ok.length
+    ? `<div class="emptybox"><p>Mit deinen Angaben (Ernährung, Allergien, Küche) passt hier gerade nichts.</p><button class="btn" data-a="editSetup">Angaben ändern</button></div>`
+    : !list.length ? '<p class="empty">Keine Gerichte für diesen Filter.</p>' : '';
+  return `<div class="screen enter"><header class="hdr">${logoHTML()}<button class="hdr-btn" data-a="editSetup">Angaben</button></header>
+    <div class="scroll"><div class="pad-s">
+      <div class="seg">${seg}</div>
+      <div class="chips scroll-x">${chips}</div>
+      <div class="cards">${cards}</div>${none}
+      ${hidden > 0 && ok.length ? `<p class="hiddennote">${hidden} ${hidden === 1 ? 'Gericht ist' : 'Gerichte sind'} ausgeblendet (Allergie, Ernährung oder Küche).</p>` : ''}</div></div>${tabbar('home')}</div>`;
+}
+
+function vDish() {
+  const cfg = state.draft, d = dishOf(cfg.dishId), c = calc(d, cfg), res = resolve(d, cfg.variant), v = variantOf(d, cfg), n = cfg.portions, inf = info(d, cfg);
+  const t = timeOf(d, cfg.variant);
+  const vs = okVariants(d);
+  const variants = d.variants ? '<div class="chips">' + vs.map(x =>
+    `<button class="chip ${x.id === cfg.variant ? 'on' : ''}" data-a="variant" data-v="${x.id}">${x.name}</button>`).join('') + '</div>' : '';
+  const sw = swapText(res), om = omitText(res);
+
+  const baseRows = res.lines.map(l => {
+    const i = ING[l.use], on = !cfg.off.includes(l.k), price = lineCost(l) * n;
+    return `<button class="row ${on ? '' : 'off'}" data-a="line" data-v="${l.k}">
+      <span class="chk ${on ? 'on' : ''}"></span>
+      <span class="rt"><b>${i.n}</b>${l.use !== l.k ? `<em class="swp">Tausch für ${ING[l.k].n}</em>` : ''}${i.pantry ? '<em class="pan">hast du wahrscheinlich</em>' : ''}</span>
+      <span class="rq">${fmtQty(l.q * n, i.u)}</span>
+      <span class="rp">${!on ? '' : (i.pantry && !state.pantry ? '<i>Vorrat</i>' : eur(price))}</span></button>`;
+  }).join('');
+
+  const extraRows = res.extras.map(l => {
+    const i = ING[l.k], on = cfg.on.includes(l.k), dc = lineCost(l), dp = i.prot * l.q / i.per;
+    return `<button class="row extra ${on ? 'ison' : ''}" data-a="line" data-v="${l.k}">
+      <span class="chk add ${on ? 'on' : ''}"></span>
+      <span class="rt"><b>${i.n}</b><em>${(on ? '' : '+') + eur(dc)} / Portion${dp >= 1 ? ' · +' + num(dp) + ' g Protein' : ''}</em></span>
+      <span class="rq">${fmtQty(l.q * n, i.u)}</span></button>`;
+  }).join('');
+
+  const steps = d.steps.map(s => s.replace('{sauce}', v ? v.how : '')).map((s, i) => `<li><b>${i + 1}</b><span>${s}</span></li>`).join('');
+  const editing = !!state.editing;
+  const eqSet = d.eq.find(set => set.every(x => state.setup.tools.includes(x))) || d.eq[0];
+  const eqText = eqSet.length ? eqSet.map(x => TOOLS[x]).join(' + ') : 'kein Gerät nötig';
+  const adapted = (sw.length || om.length) ? `<div class="adapt"><b>Angepasst an dich</b>
+      ${sw.map(x => `<span class="note swap">⇄ ${x}</span>`).join('')}${om.map(x => `<span class="note">ohne ${x}</span>`).join('')}</div>` : '';
+  return `<div class="screen enter"><header class="hdr"><button class="icon" data-a="back" aria-label="Zurück">←</button>
+      <span class="hdr-title">${d.name}</span><span class="spacer"></span></header>
+    <div class="scroll"><div class="hero">${photo(d)}</div>
+      <div class="pad-s">
+        <h1 class="dish-h">${d.name}${v ? ' <span>' + v.name + '</span>' : ''}</h1>
+        <div class="meta big"><span>${t} Min.</span><span>${editing ? 'Plan: ' + state.plan.find(e => e.id === state.editing).day : GROUP_LABEL[d.group]}</span><b class="badge inl ${inf.diet.toLowerCase()}">${inf.diet}</b></div>
+        ${adapted}
+        ${variants}
+        <div class="stepper-row"><span>Portionen</span><div class="stepper">
+          <button data-a="portion" data-v="-1">−</button><b>${n}</b><button data-a="portion" data-v="1">+</button></div></div>
+        <div class="tiles">
+          <div><small>pro Portion</small><b>${eur(c.cost)}</b></div>
+          <div><small>gesamt</small><b>${eur(c.total)}</b></div>
+          <div><small>Protein</small><b>${num(c.prot)} g</b></div>
+          <div><small>kcal</small><b>${num(c.kcal)}</b></div></div>
+        <div class="tagbox">
+          <p><small>Enthält</small>${inf.al.length ? inf.al.map(a => ALLERGENS[a]).join(', ') : 'keine der 14 Hauptallergene (geschätzt)'}</p>
+          <p><small>Küche</small>${eqText}</p>
+          <p><small>Ziele</small>${inf.goals.length ? inf.goals.map(g => GOAL_LABEL[g].replace(' (unter 20 Min)', '')).join(' · ') : '–'}</p></div>
+
+        <div class="sec-h"><h2>Zutaten</h2>
+          <button class="switch ${state.pantry ? 'on' : ''}" data-a="pantry"><i></i><span>Vorrat mitrechnen</span></button></div>
+        <div class="rows">${baseRows}</div>
+        ${extraRows ? `<div class="sec-h"><h2>Extras</h2><small>tippen zum Hinzufügen</small></div><div class="rows">${extraRows}</div>` : ''}
+        <div class="sec-h"><h2>Rezept</h2></div>
+        <ol class="steps">${steps}</ol><div class="gap"></div>
+      </div></div>
+    <div class="cta"><div><small>${n} ${n === 1 ? 'Portion' : 'Portionen'}</small><strong>${eur(c.total)}</strong></div>
+      <button class="btn" data-a="${editing ? 'doneEdit' : 'addPlan'}">${editing ? 'Fertig' : 'Zum Wochenplan'}</button></div></div>`;
+}
+
+function vPlan() {
+  const sh = shopping(), b = state.setup.budget, over = sh.total - b, pct = Math.min(100, sh.total / b * 100);
+  const rows = sortedPlan().map(e => {
+    const d = dishOf(e.dishId), c = calc(d, e), res = resolve(d, e.variant), sw = swapText(res), om = omitText(res);
+    return `<div class="entry"><div class="day">${e.day === ONE ? '1×' : e.day}</div>
+      <div class="eb"><h3>${entryName(e)}</h3><p>${e.portions} ${e.portions === 1 ? 'Portion' : 'Portionen'} · ${num(c.prot)} g Protein / Portion</p>
+        ${sw.length || om.length ? `<div class="notes">${sw.map(t => `<span class="note swap">⇄ ${t}</span>`).join('')}${om.map(t => `<span class="note">ohne ${t}</span>`).join('')}</div>` : ''}
+        <div class="acts"><button data-a="openEntry" data-v="${e.id}">Anpassen</button><button data-a="swapOpen" data-v="${e.id}">Tauschen</button><button data-a="remove" data-v="${e.id}">Entfernen</button></div></div>
+      <div class="price"><strong>${eur(c.total)}</strong></div></div>`;
+  }).join('');
+  const body = state.plan.length ? rows : `<div class="emptybox"><p>Noch nichts geplant.</p><button class="btn" data-a="regen">Plan vorschlagen</button></div>`;
+  return `<div class="screen enter"><header class="hdr"><span class="hdr-title big">Wochenplan</span></header>
+    <div class="scroll"><div class="pad-s">
+      <div class="meter"><div class="mt"><span>Einkauf</span><b>${eur(sh.total)}</b><span>von ${eur(b)}</span></div>
+        <div class="bar"><i class="${over > 0 ? 'over' : ''}" style="width:${pct}%"></i></div>
+        <p class="${over > 0 ? 'bad' : ''}">${over > 0 ? eur(over) + ' über dem Budget' : eur(-over) + ' unter dem Budget'} · davon verbraucht ${eur(sh.used)} (Rest bleibt im Schrank)</p></div>
+      <div class="entries">${body}</div>
+      <div class="two"><button class="btn ghost" data-a="regen">Neu vorschlagen</button><button class="btn ghost" data-a="tab" data-v="home">+ Gericht</button></div>
+      <div class="gap"></div></div></div>
+    <div class="foot tight"><button class="btn block" data-a="tab" data-v="list" ${state.plan.length ? '' : 'disabled'}>Zur Einkaufsliste</button></div>${tabbar('plan')}</div>`;
+}
+
+function vList() {
+  const sh = shopping(), fee = deliveryFee(sh.total);
+  const itemRow = x => `<button class="row ${x.inCart ? '' : 'off'}" data-a="shop" data-v="${x.k}">
+      <span class="chk ${x.inCart ? 'on' : ''}"></span>
+      <span class="rt"><b>${x.i.n}</b><em>Bedarf ${fmtQty(x.q, x.i.u)} → ${x.packs} × ${fmtQty(x.i.pack, x.i.u)}</em></span>
+      <span class="rp">${eur(x.price)}</span></button>`;
+  let html = '';
+  CATS.forEach(c => {
+    const rows = sh.items.filter(x => !x.i.pantry && x.i.cat === c);
+    if (rows.length) html += `<div class="sec-h"><h2>${c}</h2></div><div class="rows">${rows.map(itemRow).join('')}</div>`;
+  });
+  const pan = sh.items.filter(x => x.i.pantry);
+  if (pan.length) html += `<div class="sec-h"><h2>Vorrat</h2><small>hast du wahrscheinlich – nur ankreuzen, wenn nicht</small></div><div class="rows">${pan.map(itemRow).join('')}</div>`;
+  const empty = !sh.items.length;
+  return `<div class="screen enter"><header class="hdr"><span class="hdr-title big">Einkauf</span></header>
+    <div class="scroll"><div class="pad-s">
+      ${empty ? '<div class="emptybox"><p>Deine Liste ist leer. Plane erst ein paar Gerichte.</p><button class="btn" data-a="tab" data-v="home">Gerichte ansehen</button></div>' : `
+      <div class="sum"><div><small>Warenkorb</small><b>${eur(sh.total)}</b></div><div><small>davon verbraucht</small><b>${eur(sh.used)}</b></div><div><small>${sh.count} Artikel</small><b>${fee ? '+ ' + eur(fee) : 'Lieferung frei'}</b></div></div>
+      <div class="two"><button class="btn ghost" data-a="copy">Kopieren</button><button class="btn ghost" data-a="share">Teilen</button></div>
+      ${html}`}<div class="gap"></div></div></div>
+    <div class="foot tight"><button class="btn block" data-a="orderOpen" ${empty ? 'disabled' : ''}>Bestellen · ${eur(sh.total + fee)}</button></div>${tabbar('list')}</div>`;
+}
+
+// ---------------------------------------------------------------- Bottom Sheets
+function vSheet() {
+  const s = state.sheet;
+  if (!s) return '';
+  let inner = '';
+  if (s.type === 'day') {
+    const days = state.setup.days.length ? DAYS.filter(d => state.setup.days.includes(d)) : DAYS;
+    const rows = days.concat([ONE]).map(day => {
+      const here = state.plan.filter(e => e.day === day).map(e => dishOf(e.dishId).name);
+      return `<button class="srow" data-a="sheetDay" data-v="${day}"><b>${day === ONE ? 'Einzelgericht' : day}</b>
+        <span>${here.length ? 'schon: ' + here.join(', ') : day === ONE ? 'nur dieses eine Mal kaufen' : 'frei'}</span></button>`;
+    }).join('');
+    inner = `<h2>Für welchen Tag?</h2><p class="muted">${entryName(s.cfg)} · ${s.cfg.portions} ${s.cfg.portions === 1 ? 'Portion' : 'Portionen'}</p>${rows}`;
+  } else if (s.type === 'swap') {
+    const rows = DISHES.filter(d => d.group === who() && avail(d)).map(d => {
+      const c = calc(d, defaultConfig(d));
+      return `<button class="srow" data-a="swapPick" data-v="${d.id}"><b>${d.name}</b><span>${eur(c.cost)} / Portion</span></button>`;
+    }).join('');
+    inner = `<h2>Gericht tauschen</h2>${rows}`;
+  } else if (s.type === 'order') {
+    const sh = shopping(), fee = deliveryFee(sh.total);
+    if (state.orderDone) {
+      inner = `<div class="done"><div class="tick">✓</div><h2>Bestellung eingegangen</h2>
+        <p class="muted">Demo – es wurde nichts bestellt und nichts bezahlt.<br>Bestellnummer ${state.orderNo} · ${SLOTS[state.slot]}</p>
+        <button class="btn block" data-a="orderClose">Zurück zu Mealo</button></div>`;
+    } else {
+      inner = `<h2>Lieferung</h2>
+        <p class="muted">Frankfurt am Main · Musterstraße 1 (Demo)</p>
+        ${SLOTS.map((t, i) => `<button class="srow ${state.slot === i ? 'on' : ''}" data-a="slot" data-v="${i}"><b>${t}</b><span>${state.slot === i ? '●' : '○'}</span></button>`).join('')}
+        <div class="sumrows"><div><span>Warenkorb (${sh.count} Artikel)</span><b>${eur(sh.total)}</b></div>
+          <div><span>Lieferung${fee ? ' (frei ab 60 €)' : ''}</span><b>${fee ? eur(fee) : 'gratis'}</b></div>
+          <div class="tot"><span>Gesamt</span><b>${eur(sh.total + fee)}</b></div></div>
+        <button class="btn block" data-a="orderGo">Jetzt bestellen (Demo)</button>`;
+    }
+  }
+  return `<div class="back" data-a="${state.orderDone ? 'orderClose' : 'closeSheet'}"></div><div class="sheet">${inner}</div>`;
+}
+
+// ---------------------------------------------------------------- Rendern
+let lastKey = '', lastSheet = '';
+function render() {
+  const sc0 = document.querySelector('.scroll'), top = sc0 ? sc0.scrollTop : 0;
+  const views = { splash: vSplash, login: vLogin, setup: vSetup, home: vHome, dish: vDish, plan: vPlan, list: vList };
+  const key = state.screen + ':' + state.setup.step + ':' + state.setup.page + ':' + (state.draft && state.screen === 'dish' ? state.draft.dishId : '');
+  let html = views[state.screen]();
+  if (!state.anim) html = html.replace(/ enter(?=[ "])/, ''); // Animation nur beim Screenwechsel
+  else if (state.back) html = html.replace(/ enter(?=[ "])/, ' enter back'); // zurück = von links einblenden
+  state.back = false;
+  state.anim = false;
+  // Sheet nur beim Öffnen animieren (sonst flackert es bei jedem Klick darin)
+  let sheet = vSheet();
+  const sk = state.sheet ? state.sheet.type + (state.orderDone ? ':done' : '') : '';
+  if (sheet && sk !== lastSheet) sheet = sheet.replace('class="back"', 'class="back in"').replace('class="sheet"', 'class="sheet in"');
+  lastSheet = sk;
+  app.innerHTML = html + sheet;
+  const sc = document.querySelector('.scroll');
+  if (sc && key === lastKey) sc.scrollTop = top;
+  lastKey = key;
+  if (state.screen === 'splash') setTimeout(() => { if (state.screen === 'splash') go('login'); }, 1700);
+}
+function go(screen) { state.screen = screen; state.anim = true; state.sheet = null; render(); }
+
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg; app.appendChild(t);
+  setTimeout(() => t.remove(), 1900);
+}
+
+// ---------------------------------------------------------------- Aktionen
+function copyText(text) {
+  const fallback = () => {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('Liste kopiert ✓'); } catch (e) { toast('Kopieren nicht möglich'); }
+    ta.remove();
+  };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(() => toast('Liste kopiert ✓'), fallback);
+  else fallback();
+}
+
+function addToPlan(day, cfg) { state.plan.push(Object.assign(clone(cfg), { id: state.nextId++, day })); }
+
+// Abneigung per Suchfeld hinzufügen
+function addDislike(text) {
+  const t = (text || '').trim().toLowerCase();
+  if (t.length > 1 && !state.setup.dislikes.includes(t)) state.setup.dislikes.push(t);
+  render();
+  const el = document.getElementById('dsearch'); if (el) el.focus();
+}
+// Vorschläge fürs Suchfeld (Zutatennamen)
+function suggest(text) {
+  const t = text.trim().toLowerCase();
+  if (t.length < 2) return [];
+  const seen = new Set(), out = [];
+  Object.keys(ING).forEach(k => {
+    const i = ING[k], w = i.w.find(x => x.startsWith(t));
+    if (!w && !i.n.toLowerCase().includes(t)) return;
+    const token = w || i.w[0];
+    if (!seen.has(token)) { seen.add(token); out.push({ token, label: i.n }); }
+  });
+  return out.slice(0, 6);
+}
+
+function act(a, v) {
+  const s = state.setup;
+  switch (a) {
+    // --- Login / Setup
+    case 'login': go('setup'); return;
+    case 'who': s.who = v; s.budget = DEFAULT_BUDGET[v]; break;
+    case 'people': s.people = Math.min(8, Math.max(2, s.people + +v)); break;
+    case 'day': toggle(s.days, v); break;
+    case 'diet': if (v === 'alles') s.diet = []; else toggle(s.diet, v); break;
+    case 'allergy': s.allergy = v; if (v === 'nein') s.allergens = []; break;
+    case 'alg': toggle(s.allergens, v); break;
+    case 'dis': toggle(s.dislikes, v); break;
+    case 'dadd': addDislike(v); return;
+    case 'dsubmit': addDislike((document.getElementById('dsearch') || {}).value); return;
+    case 'goal': toggle(s.goals, v); break;
+    case 'tool': toggle(s.tools, v); break;
+    case 'prev':
+      state.anim = true; state.back = true;
+      if (s.page) { s.page = null; s.step = 4; break; }
+      if (s.step === 0) { go(state.plan.length ? 'home' : 'login'); return; }
+      if (s.step === 4) { if (state.plan.length) { go('home'); return; } s.step = 3; break; }
+      s.step--; break;
+    case 'next': s.step++; state.anim = true; break;                         // 0 -> 1 -> 2 -> 3 ("Fertig!")
+    case 'more': s.step = 4; s.page = null; state.anim = true; break;
+    case 'openPage': s.page = v; state.anim = true; break;
+    case 'closePage': s.page = null; s.step = 4; state.anim = true; break;
+    case 'basics': s.step = 0; s.page = null; state.anim = true; break;
+    case 'build': s.step = 0; s.page = null; buildPlan(false); state.filter = 'alle'; go('home'); return;
+    case 'editSetup': s.step = 4; s.page = null; go('setup'); return;
+
+    // --- Home
+    case 'filter': state.filter = v; break;
+    case 'profile': s.who = v; state.filter = 'alle'; break;
+    case 'tab': go(v); return;
+    case 'openDish': state.draft = defaultConfig(dishOf(v)); state.editing = null; go('dish'); return;
+    case 'quickAdd': state.sheet = { type: 'day', cfg: defaultConfig(dishOf(v)) }; break;
+
+    // --- Gericht-Seite
+    case 'back': go(state.editing ? 'plan' : 'home'); return;
+    case 'variant': state.draft.variant = v; state.draft.off = []; break;
+    case 'portion': state.draft.portions = Math.min(12, Math.max(1, state.draft.portions + +v)); break;
+    case 'line': {
+      const d = dishOf(state.draft.dishId), isExtra = resolve(d, state.draft.variant).extras.some(l => l.k === v);
+      toggle(isExtra ? state.draft.on : state.draft.off, v); break;
+    }
+    case 'pantry': state.pantry = !state.pantry; break;
+    case 'addPlan': state.sheet = { type: 'day', cfg: clone(state.draft), fromDish: true }; break;
+    case 'doneEdit': go('plan'); return;
+
+    // --- Sheets
+    case 'closeSheet': state.sheet = null; break;
+    case 'sheetDay': {
+      const sh = state.sheet; addToPlan(v, sh.cfg); state.sheet = null;
+      if (sh.fromDish) { go('plan'); toast('Zu ' + (v === ONE ? 'Einzelgerichten' : v) + ' hinzugefügt'); return; }
+      toast('Zu ' + (v === ONE ? 'Einzelgerichten' : v) + ' hinzugefügt'); break;
+    }
+
+    // --- Plan
+    case 'openEntry': state.draft = state.plan.find(e => e.id === +v); state.editing = +v; go('dish'); return;
+    case 'swapOpen': state.sheet = { type: 'swap', id: +v }; break;
+    case 'swapPick': swapEntry(state.plan.find(e => e.id === state.sheet.id), v); state.sheet = null; break;
+    case 'remove': state.plan = state.plan.filter(e => e.id !== +v); break;
+    case 'regen': buildPlan(true); toast('Neuer Vorschlag'); break;
+
+    // --- Einkaufsliste
+    case 'shop': { const x = ING[v]; if (x.pantry) state.shopPantry[v] = !state.shopPantry[v]; else state.shopOff[v] = !state.shopOff[v]; break; }
+    case 'copy': copyText(listText()); return;
+    case 'share':
+      if (navigator.share) navigator.share({ title: 'Mealo Einkaufsliste', text: listText() }).catch(() => {});
+      else copyText(listText());
+      return;
+    case 'orderOpen': state.sheet = { type: 'order' }; state.orderDone = false; break;
+    case 'slot': state.slot = +v; break;
+    case 'orderGo': state.orderDone = true; state.orderNo = '#MEA-' + (1000 + Math.floor(Math.random() * 9000)); break;
+    case 'orderClose': state.sheet = null; state.orderDone = false; break;
+  }
+  render();
+}
+
+app.addEventListener('click', e => {
+  const t = e.target.closest('[data-a]');
+  if (t && !t.disabled) act(t.dataset.a, t.dataset.v);
+});
+
+// Eingaben live behandeln, ohne neu zu rendern (sonst verliert das Feld den Fokus bzw. der Regler springt)
+app.addEventListener('input', e => {
+  if (e.target.id === 'budget') {
+    state.setup.budget = +e.target.value;
+    document.getElementById('bval').textContent = num(state.setup.budget);
+    document.getElementById('bhint').textContent = '≈ ' + eur(state.setup.budget / 7) + ' pro Tag';
+  } else if (e.target.id === 'dsearch') {
+    document.getElementById('sugg').innerHTML = suggest(e.target.value)
+      .map(x => `<button class="chip" data-a="dadd" data-v="${x.token}">${x.label}</button>`).join('');
+  }
+});
+app.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.id === 'dsearch') { e.preventDefault(); addDislike(e.target.value); }
+});
+
+// Test-Abkürzung: index.html#demo springt direkt in die App (Familie, Mo–Fr)
+if (location.hash === '#demo') {
+  state.setup.who = 'familie';
+  buildPlan(false);
+  state.screen = 'home';
+}
+render();
