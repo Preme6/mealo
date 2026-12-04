@@ -152,7 +152,7 @@ const ING = {
   tomyum:       ing('Tom-Yum-Paste', 'g', 100, 1.99, 4, 150, TR, { al: ['krebs', 'fisch'], kd: ['krebs', 'fisch'], alt: ['currypaste'], kw: 'scharf' }),
   gochujang:    ing('Gochujang', 'g', 200, 3.49, 5, 220, TR, { al: ['soja', 'gluten'], carb: 1, kw: 'scharf chili' }),
   enoki:        ing('Enoki-Pilze', 'g', 150, 1.99, 2.7, 37, OG, { kw: 'pilz pilze' }),
-  huhn_halal:   ing('Hähnchenschenkelfilet (halal)', 'g', 500, 5.49, 19, 150, FL, { kd: ['gefluegel'], alt: ['tofu'], kw: 'huhn hähnchen chicken geflügel fleisch' }),
+  huhn_halal:   ing('Hähnchenschenkelfilet', 'g', 500, 5.49, 19, 150, FL, { kd: ['gefluegel'], alt: ['tofu'], kw: 'huhn hähnchen chicken geflügel fleisch' }),
   lib_gewuerz:  ing('Libanesische Gewürzmischung', 'g', 50, 2.49, 10, 250, TR, { al: ['sesam'] }),
   toum:         ing('Toum (Knoblauchcreme)', 'g', 150, 2.49, 1, 500, KR, { kw: 'knoblauch' })
 };
@@ -362,7 +362,7 @@ const DISHES = [
     base: [['reis', 80], ['enoki', 150], ['gochujang', 20], ['sojasauce', 10, 'opt'], ['honig', 8, 'opt'], ['knoblauch', 1, 'opt'], ['fruehlingszwiebel', 0.5, 'opt'], ['sesam', 3, 'opt'], ['oel', 10]],
     extras: [['ei', 1], ['tofu', 100], ['edamame', 50]] },
   { id: 'citychicken', group: 'trend', name: 'City Chicken', emoji: '🍗', hue: 32, time: 35, tags: [], eq: [['herd']], goals: [], tt: 'Nhas Chicken',
-    sub: 'Halal-Hähnchen libanesisch gewürzt, Toum, Hummus, Fladenbrot',
+    sub: 'Hähnchen libanesisch gewürzt, Toum, Hummus, Fladenbrot',
     base: [['huhn_halal', 180], ['lib_gewuerz', 5], ['olivenoel', 10], ['zitrone', 0.25, 'opt'], ['salz', 2], ['toum', 30, 'opt'], ['hummus', 50, 'opt'], ['fladenbrot', 0.5], ['gewuerzgurke', 30, 'opt'], ['tomate', 60, 'opt']],
     extras: [['gurke', 0.25], ['rotkohl', 40], ['jalapeno', 15], ['pommes', 200]] }
 

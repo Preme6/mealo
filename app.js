@@ -596,8 +596,10 @@ function vDish() {
             + rv.filter(x => x.c).slice(-5).reverse().map(x => `<div class="rvitem"><span class="stars">${stars(x.s)}</span><p>${esc(x.c)}</p></div>`).join(''); })()}
         <div class="gap"></div>
       </div></div>
-    <div class="cta"><button class="btn ghost listbtn" data-a="draftToList">Auf die Liste</button><div><small>${n} ${n === 1 ? 'Portion' : 'Portionen'}</small><strong>${eur(c.total)}</strong></div>
-      <button class="btn" data-a="${editing ? 'doneEdit' : 'addPlan'}">${editing ? 'Fertig' : 'Zum Wochenplan'}</button></div>${tabbar(editing ? 'plan' : 'home')}</div>`;
+    <div class="cta"><div class="ctaprice"><small>${n} ${n === 1 ? 'Portion' : 'Portionen'} · </small><strong>${eur(c.total)}</strong></div>
+      <div class="ctabtns">${editing
+        ? `<button class="btn ghost" data-a="draftToList">Auf die Liste</button><button class="btn" data-a="doneEdit">Fertig</button>`
+        : `<button class="btn" data-a="draftToList">Auf die Liste</button><button class="btn ghost" data-a="addPlan">Zum Wochenplan</button>`}</div></div>${tabbar(editing ? 'plan' : 'home')}</div>`;
 }
 
 function vPlan() {
@@ -606,11 +608,11 @@ function vPlan() {
     const d = dishOf(e.dishId), c = calc(d, e), res = resolve(d, e.variant), sw = swapText(res), om = omitText(res);
     return `<div class="dcard"><div class="dtop"><span class="dlab">${e.day === ONE ? 'Einzeln' : e.day}</span>
         <button class="swapbtn" data-a="swapOpen" data-v="${e.id}">⇄ Tauschen</button></div>
-      <div class="dmain"><div class="dthumb" style="--h:${d.hue}">${d.emoji}</div>
+      <div class="dmain tapcard" data-a="openEntry" data-v="${e.id}"><div class="dthumb" style="--h:${d.hue}">${d.emoji}</div>
         <div class="dinfo"><h3>${entryName(e)}</h3><p>⏱ ${timeOf(d, e.variant)} Min. · ${e.portions} ${e.portions === 1 ? 'Portion' : 'Portionen'}</p>
           ${sw.length || om.length ? `<div class="notes">${sw.map(t => `<span class="note swap">⇄ ${t}</span>`).join('')}${om.map(t => `<span class="note">ohne ${t}</span>`).join('')}</div>` : ''}</div>
-        <div class="price"><strong>${eur(c.total)}</strong></div></div>
-      <div class="acts"><button data-a="openEntry" data-v="${e.id}">Anpassen</button><button data-a="remove" data-v="${e.id}">Entfernen</button></div></div>`;
+        <div class="price"><strong>${eur(c.total)}</strong><i class="chev">›</i></div></div>
+      <div class="acts"><button data-a="remove" data-v="${e.id}">Entfernen</button></div></div>`;
   }).join('');
   const body = state.plan.length ? rows : `<div class="emptybox"><p>Noch nichts geplant.</p><button class="btn" data-a="regen">Plan vorschlagen</button></div>`;
   return `<div class="screen enter"><header class="hdr"><span class="hdr-title big">Wochenplan</span></header>
@@ -827,7 +829,9 @@ function render() {
   const sk = state.sheet ? state.sheet.type + (state.orderDone ? ':done' : '') : '';
   if (sheet && sk !== lastSheet) sheet = sheet.replace('class="back"', 'class="back in"').replace('class="sheet"', 'class="sheet in"');
   lastSheet = sk;
+  const toasts = [...app.querySelectorAll('.toast')]; // Hinweise beim Neuzeichnen behalten
   app.innerHTML = html + sheet;
+  toasts.forEach(t => app.appendChild(t));
   const sc = document.querySelector('.scroll');
   if (sc && key === lastKey) sc.scrollTop = top;
   lastKey = key;
@@ -852,11 +856,12 @@ function copyText(text) {
   else fallback();
 }
 
-function addToPlan(day, cfg) { state.plan.push(Object.assign(clone(cfg), { id: state.nextId++, day })); }
+function addToPlan(day, cfg) { state.listDishes = state.listDishes.filter(e => e.dishId !== cfg.dishId); state.plan.push(Object.assign(clone(cfg), { id: state.nextId++, day })); }
 
 // Abneigung per Suchfeld hinzufügen
 // Gleiches Gericht nochmal → Eintrag ersetzen (nimmt neue Extras/Abwahlen mit), nicht doppelt zählen
 function addToList(cfg) {
+  if (state.plan.some(e => e.dishId === cfg.dishId)) { toast('Steht schon im Wochenplan'); return; }
   state.listDishes = state.listDishes.filter(e => !(e.dishId === cfg.dishId && e.variant === cfg.variant));
   state.listDishes.push(Object.assign(clone(cfg), { id: state.nextId++ }));
   toast('Auf die Liste gesetzt');
