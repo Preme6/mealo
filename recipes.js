@@ -9,11 +9,11 @@
 // prep + cook = Gesamtzeit des Gerichts. diff = Leicht | Mittel.
 const RECIPES = {
   friedrice: { prep: 10, cook: 10, diff: 'Leicht', steps: [
-    ['Reis nach Packungsangabe kochen. Tipp: Er gelingt besser, wenn er vorher abkühlen konnte.', 'reis', 12],
+    ['{reis} nach Packungsangabe kochen. Tipp: Er gelingt besser, wenn er vorher abkühlen konnte.', 'reis', 12],
     ['{huhn} in dünne Streifen schneiden und mit etwas Salz würzen.', 'huhn'],
     ['{fruehlingszwiebel+knoblauch} klein schneiden bzw. pressen.'],
     ['Öl in einer großen Pfanne stark erhitzen. {huhn} 5 Minuten braten, bis es außen gebräunt ist, dann herausnehmen.', 'oel', 5],
-    ['Den Reis in die Pfanne geben(( und {tk_gemuese} zufügen)) und 3 Minuten scharf anbraten.', 'reis', 3],
+    ['{reis} in die Pfanne geben(( und {tk_gemuese} zufügen)) und 3 Minuten scharf anbraten.', 'reis', 3],
     ['Reis an den Rand schieben, {ei} in die Mitte schlagen und rühren, bis es stockt.'],
     ['{huhn} zurück in die Pfanne geben(( und mit {sojasauce} abschmecken)). Sofort servieren.'],
   ]},
@@ -21,7 +21,7 @@ const RECIPES = {
     ['{huhn} in Streifen schneiden und mit Salz und Paprikapulver würzen.', 'salz,paprikapulver'],
     ['Zum Panieren flache Teller mit {mehl+ei+paniermehl} bereitstellen.'],
     ['Die {huhn}-Streifen der Reihe nach in der Panierstraße wenden und leicht andrücken.'],
-    ['Öl in der Pfanne mittelhoch erhitzen (oder Airfryer auf 190 °C). Das Hähnchen 8 Minuten knusprig garen, zwischendurch wenden.', 'oel,huhn', 8],
+    ['Öl in der Pfanne mittelhoch erhitzen (oder Airfryer auf 190 °C). {huhn} 8 Minuten knusprig garen, zwischendurch wenden.', 'oel,huhn', 8],
     ['{eisberg+tomate} waschen und klein schneiden.'],
     ['{wrap} 30 Sekunden in der trockenen Pfanne erwärmen(( und mit {mayo} bestreichen)).'],
     ['Salat und Hähnchen auf die Wraps legen, seitlich einklappen und fest einrollen.'],
@@ -31,8 +31,8 @@ const RECIPES = {
     ['{zwiebel+tomate+eisberg+gewuerzgurke} in dünne Scheiben schneiden.'],
     ['{brioche} aufschneiden und in der Pfanne(( mit {butter})) 1 Minute anrösten, dann zur Seite legen.', '', 1],
     ['Pfanne ohne Öl sehr heiß werden lassen. Eine Hackkugel hineinlegen und mit dem Pfannenwender fest flach drücken. Salzen und pfeffern.', 'salz,pfeffer'],
-    ['2 Minuten braten, bis der Rand dunkel und knusprig ist, dann wenden.', '', 2],
-    ['Sofort {cheddar} auflegen und 1 Minute schmelzen lassen. Zweite Kugel genauso braten.', '', 1],
+    ['2 Minuten braten, bis der Rand dunkel und knusprig ist, dann wenden.', '', 2, 'h'],
+    ['Sofort {cheddar} auflegen und 1 Minute schmelzen lassen. Zweite Kugel genauso braten.', '', 1, 'm'],
     ['Burger stapeln: Brötchenunterseite(( bestrichen mit {mayo+ketchup}))(( und belegt mit {eisberg+tomate+zwiebel+gewuerzgurke})), dann die Patties und den Deckel.'],
   ]},
   doener: { prep: 15, cook: 10, diff: 'Leicht', steps: [
@@ -40,7 +40,7 @@ const RECIPES = {
     ['{huhn} in dünne Streifen schneiden und mit {doener_gew}, Öl und Salz mischen.', 'oel,salz'],
     ['{joghurt}(( mit {knoblauch} (gepresst))) und einer Prise Salz zu einer Sauce verrühren.'],
     ['{tomate+gurke+rotkohl+zwiebel} waschen und in feine Streifen oder Würfel schneiden.'],
-    ['Pfanne stark erhitzen und das Fleisch 8 Minuten braten, bis es gar und leicht knusprig ist. Gelegentlich wenden.', 'huhn', 8],
+    ['Pfanne stark erhitzen und {huhn} 8 Minuten braten, bis es gar und leicht knusprig ist. Gelegentlich wenden.', 'huhn', 8],
     ['Alles in einer Schüssel anrichten: Fleisch(( , {reis}))(( , {tomate+gurke+rotkohl+zwiebel}))(( , {joghurt}-Sauce)).'],
   ]},
   shakshuka: { prep: 10, cook: 15, diff: 'Leicht', steps: [
@@ -96,7 +96,7 @@ const RECIPES = {
     ['{ei} in einer Schüssel mit Salz und Pfeffer verquirlen.', 'salz,pfeffer'],
     ['{cherry} halbieren.'],
     ['{feta} zerbröseln.'],
-    ['Pfanne bei mittlerer Hitze erhitzen(( und {butter} darin schmelzen lassen)).'],
+    ['Pfanne bei mittlerer Hitze erhitzen(( und {butter} darin schmelzen lassen)).', '', 0, 'm'],
     ['Eiermasse in die Pfanne gießen. 2 Minuten stocken lassen, bis der Rand fest ist.', '', 2],
     ['{spinat}(( , {cherry}))(( , {feta})) auf eine Hälfte geben.'],
     ['Die andere Hälfte darüberklappen, 1 Minute ziehen lassen und servieren.', '', 1],
@@ -119,7 +119,7 @@ const RECIPES = {
     pesto: { prep: 5, cook: 10, steps: [
       ['{cherry} halbieren.'],
       ['Etwas Öl in der Pfanne erhitzen und die Tomaten 3 Minuten anbraten.', 'cherry', 3],
-      ['Pfanne vom Herd nehmen, {pesto} unterrühren. Nicht mehr kochen, sonst wird es bitter.'],
+      ['Pfanne vom Herd nehmen, {pesto} unterrühren. Nicht mehr kochen, sonst wird es bitter.', '', 0, ''],
     ]},
     carbo: { prep: 5, cook: 15, steps: [
       ['{speck} in einer trockenen Pfanne 6 Minuten knusprig braten.', '', 6],
@@ -145,7 +145,7 @@ const RECIPES = {
   gyros: { prep: 15, cook: 20, diff: 'Mittel', steps: [
     ['Ofen auf 200 °C vorheizen (oder Airfryer auf 190 °C).'],
     ['{drillinge} waschen, halbieren und mit Öl, Salz und Paprikapulver mischen.', 'oel,salz,paprikapulver'],
-    ['{drillinge} auf ein Blech legen und 20 Minuten garen, bis sie goldbraun sind.', '', 20],
+    ['{drillinge} auf ein Blech legen und 20 Minuten garen, bis sie goldbraun sind.', '', 20, ''],
     ['{quark}(( mit {kraeuter+knoblauch+gurke})) zu einer Sauce verrühren und salzen.'],
     ['{zwiebel} in dünne Ringe schneiden.'],
     ['Pfanne sehr heiß machen. {gyros} 8 Minuten kräftig braten und dabei gelegentlich wenden.', '', 8],
@@ -242,7 +242,7 @@ const RECIPES = {
     ['{brokkoli} in Röschen teilen.'],
     ['Öl in einer Pfanne mittelhoch erhitzen. {huhn} 7 Minuten braten, zwischendurch wenden(( und {knoblauch} in der letzten Minute mitbraten)).', 'oel', 7],
     ['{brokkoli} mit etwas Wasser zugedeckt 4 Minuten dämpfen.', '', 4],
-    ['{huhn} in Scheiben schneiden (innen kein Rosa mehr) und mit Reis(( und {brokkoli})) anrichten.'],
+    ['{huhn} in Scheiben schneiden (innen kein Rosa mehr) und mit {reis}(( und {brokkoli})) anrichten.'],
   ]},
   lachs: { prep: 8, cook: 12, diff: 'Mittel', steps: [
     ['{lachs} rechtzeitig auftauen lassen und trockentupfen.'],
@@ -269,7 +269,7 @@ const RECIPES = {
     ['Omelett zur Hälfte zusammenklappen, 1 Minute ziehen lassen und servieren.', '', 1],
   ]},
   thunfischbowl: { prep: 5, cook: 5, diff: 'Leicht', steps: [
-    ['{reis} nach Packungsangabe kochen (oder Mikrowellen-Reis erhitzen)(( und {edamame} mitkochen)).', '', 10],
+    ['{reis} nach Packungsangabe kochen (oder Mikrowellen-Reis erhitzen)(( und {edamame} mitkochen)).', '', 10, 'r'],
     ['{thunfisch} in einem Sieb abtropfen lassen.'],
     ['{gurke+mais} klein schneiden bzw. abspülen.'],
     ['Reis in eine Schüssel geben, Thunfisch und Gemüse darauf anrichten.'],
@@ -280,7 +280,7 @@ const RECIPES = {
     ['{zucchini} in Scheiben schneiden.'],
     ['{cherry} halbieren.'],
     ['{knoblauch} pressen.'],
-    ['{olivenoel} in der Pfanne erhitzen. Das Hähnchen 6 Minuten braten, bis es gar ist.', 'huhn', 6],
+    ['{olivenoel} in der Pfanne erhitzen. {huhn} 6 Minuten braten, bis es gar ist.', 'huhn', 6],
     ['{zucchini}(( , {knoblauch})) zugeben und 5 Minuten braten, bis die Zucchini leicht gebräunt ist.', '', 5],
     ['{cherry+oliven} zugeben und 1 Minute mit erwärmen.', '', 1],
     ['{feta} darüber bröseln und servieren.'],
@@ -300,7 +300,53 @@ const RECIPES = {
     ['Öl in einer großen Pfanne erhitzen(( und {suessk} 8 Minuten braten, zwischendurch wenden)).', 'oel', 8],
     ['{hack_pute}(( und {zwiebel})) zugeben und 5 Minuten krümelig braten.', '', 5],
     ['{paprika+knoblauch+paprikapulver} zugeben und 3 Minuten mitbraten.', '', 3],
-    ['((Den {spinat} unterrühren und 2 Minuten mitgaren. ))Mit Salz abschmecken.', 'salz'],
+    ['(({spinat} unterrühren und 2 Minuten mitgaren. ))Mit Salz abschmecken.', 'salz'],
     ['Direkt aus der Pfanne servieren.'],
+  ]},
+
+  musubi: { prep: 10, cook: 25, diff: 'Mittel', steps: [
+    ['{sushireis} in einem Sieb waschen, bis das Wasser fast klar ist.'],
+    ['{sushireis} mit {~150} Wasser aufkochen, dann zugedeckt 15 Minuten quellen lassen.', '', 15, 'r'],
+    ['{fruehfleisch} in dicke Scheiben schneiden.'],
+    ['Öl in der Pfanne erhitzen und {fruehfleisch} 2 Minuten pro Seite goldbraun braten.', 'oel', 4, 'm'],
+    ['(({sojasauce} und {honig} dazugeben und die Scheiben 1 Minute glasieren.))', '', 1, 'k'],
+    ['{nori} in breite Streifen schneiden.'],
+    ['Reis mit nassen Händen zu Blöcken pressen, Fleisch darauflegen(( , {sesam} darüberstreuen)) und mit dem Nori-Streifen umwickeln.'],
+  ]},
+  tomyum: { prep: 10, cook: 15, diff: 'Leicht', steps: [
+    ['{champ+cherry} klein schneiden.'],
+    ['{garnelen} auftauen lassen und trockentupfen.'],
+    ['Öl im Topf erhitzen und {tomyum} 1 Minute anrösten.', 'oel', 1, 'm'],
+    ['{~300} Wasser und {kokosmilch} angießen und aufkochen.', '', 0, 'a'],
+    ['(({champ+cherry} zugeben und 4 Minuten köcheln.))', '', 4, 'k'],
+    ['{reisnudeln} und {garnelen} zugeben und 4 Minuten ziehen lassen.', '', 4, 'k'],
+    ['(({zitrone} darüber auspressen.))'],
+    ['In Schalen füllen(( und mit {koriander} bestreuen)).'],
+  ]},
+  bigmactacos: { prep: 10, cook: 10, diff: 'Leicht', steps: [
+    ['{eisberg+zwiebel+gewuerzgurke} fein schneiden.'],
+    ['(({mayo+ketchup} zu einer Burger-Sauce verrühren.))'],
+    ['{hack_rind} mit Salz und Pfeffer würzen und dünn auf {wrap} drücken.', 'salz,pfeffer'],
+    ['Pfanne ohne Öl sehr heiß werden lassen. Wraps mit der Fleischseite nach unten 3 Minuten braten.', '', 3, 'h'],
+    ['Wenden, {cheddar} auflegen und 1 Minute schmelzen lassen.', '', 1, 'k'],
+    ['Wraps belegen(( mit {eisberg+zwiebel+gewuerzgurke}))(( und der Burger-Sauce)), zusammenklappen und sofort essen.'],
+  ]},
+  enoki: { prep: 8, cook: 12, diff: 'Leicht', steps: [
+    ['{reis} nach Packungsangabe kochen.', '', 12, 'r'],
+    ['Von {enoki} das harte Ende abschneiden und die Pilze in Büschel teilen.'],
+    ['{gochujang}(( , {sojasauce}))(( , {honig}))(( , {knoblauch} (gepresst))) mit {~30} Wasser verrühren.'],
+    ['Öl in der Pfanne erhitzen. {enoki} 4 Minuten goldbraun braten.', 'oel', 4, 'h'],
+    ['Sauce darübergießen und 3 Minuten einkochen, bis sie glänzt.', 'gochujang', 3, 'm'],
+    ['Pilze auf dem Reis anrichten(( und mit {fruehlingszwiebel+sesam} bestreuen)).'],
+  ]},
+  citychicken: { prep: 15, cook: 20, diff: 'Leicht', steps: [
+    ['{huhn_halal} mit {lib_gewuerz}, {olivenoel} und Salz(( sowie dem Saft von {zitrone})) mischen.', 'salz'],
+    ['Das Fleisch 10 Minuten marinieren lassen.', 'huhn_halal', 10, ''],
+    ['(({tomate+gewuerzgurke} in Scheiben schneiden.))'],
+    ['Pfanne erhitzen und {huhn_halal} 7 Minuten braten.', '', 7, 'm'],
+    ['Wenden und weitere 7 Minuten braten, bis es innen nicht mehr rosa ist.', 'huhn_halal', 7, 'm'],
+    ['{fladenbrot} 1 Minute pro Seite in der Pfanne erwärmen.', '', 2, 'm'],
+    ['Hähnchen in Streifen schneiden und mit dem Brot(( , {toum}))(( , {hummus}))(( und {tomate+gewuerzgurke})) servieren.'],
   ]}
+
 };

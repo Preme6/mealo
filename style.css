@@ -521,3 +521,16 @@ body { background: #E3EADE; }
 .tmenu { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: rgba(255,255,255,.3); }
 .tmenu button { padding: 9px; text-align: center; font-size: 13px; font-weight: 700; color: #fff; background: rgba(0,0,0,.12); }
 .tnote { margin: 4px 0; padding: 10px 12px; border-radius: 12px; background: var(--sage); color: #3F7A2D; font-size: 13px; font-weight: 600; }
+
+
+/* ===== Liste, Trends, TikTok, Timer-Reset ===== */
+.tolist { display: block; width: calc(100% - 24px); margin: 0 12px 12px; padding: 9px; border-radius: 12px; background: var(--sage); color: #3F7A2D; font-size: 13px; font-weight: 800; text-align: center; }
+.tolist:active { background: var(--sage2); }
+.trends { display: flex; align-items: stretch; gap: 12px; overflow-x: auto; margin: 0 -16px 8px; padding: 10px 16px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.trends .card { flex: 0 0 82%; scroll-snap-align: center; margin: 0; }
+.listbtn { flex: none; padding: 10px 12px; font-size: 13px; }
+.cta .btn { white-space: nowrap; }
+.ttbtn { display: block; margin: 0 0 12px; padding: 12px; border-radius: 14px; background: #111; color: #fff; text-align: center; font-weight: 800; text-decoration: none; }
+.tcard { position: relative; }
+.thead { padding-right: 90px; }
+.treset { position: absolute; right: 8px; top: 8px; height: 34px; padding: 0 10px; border-radius: 10px; background: rgba(255,255,255,.22); color: #fff; font-size: 12px; font-weight: 800; }

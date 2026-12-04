@@ -34,6 +34,7 @@ const state = {
   },
   filter: 'alle',
   pantry: false,        // "Vorrat mitrechnen" (Salz, Öl ...) im Portionspreis
+  listDishes: [],       // direkt "Auf die Liste" gesetzte Gerichte (gleiches Format wie Plan-Einträge)
   plan: [],             // Einträge: {id, day, dishId, variant, portions, off:[], on:[]}
   nextId: 1,
   draft: null,          // Konfiguration, die gerade auf der Gericht-Seite bearbeitet wird
@@ -197,7 +198,7 @@ function buildPlan(shuffle) {
   const s = state.setup;
   const days = DAYS.filter(d => s.days.includes(d));
   let pool = DISHES.filter(d => d.group === s.who && avail(d));
-  if (!pool.length) pool = DISHES.filter(avail);                  // Notlösung: auch andere Profile
+  if (!pool.length) pool = DISHES.filter(d => d.group !== 'trend' && avail(d)); // Notlösung: auch andere Profile
   if (!pool.length) { state.plan = []; return; }
 
   const info0 = pool.map(d => { const cfg = defaultConfig(d); return { d, cfg, i: info(d, cfg) }; });
@@ -213,7 +214,7 @@ function buildPlan(shuffle) {
 
   // Budget: teuerstes Gericht so lange durch das günstigste ersetzen, bis es passt
   const cheapest = info0.slice().sort((a, b) => a.i.c.cost - b.i.c.cost)[0];
-  for (let n = 0; n < 8 && shopping().total > s.budget; n++) {
+  for (let n = 0; n < 8 && shopping(true).total > s.budget; n++) {
     const cand = state.plan.filter(e => e.dishId !== cheapest.d.id)
       .sort((a, b) => calc(dishOf(b.dishId), b).total - calc(dishOf(a.dishId), a).total)[0];
     if (!cand) break;
@@ -224,9 +225,9 @@ function buildPlan(shuffle) {
 // ---------------------------------------------------------------- Einkaufsliste
 // Alle Plan-Einträge zusammenführen (nach tatsächlich genutzter Zutat), auf echte Packungen aufrunden.
 // Weggelassene Zutaten kommen gar nicht erst vor → Liste und Preis passen sich an.
-function shopping() {
+function shopping(planOnly) {
   const need = {};
-  state.plan.forEach(e => activeLines(dishOf(e.dishId), e).forEach(l => { need[l.use] = (need[l.use] || 0) + l.q * e.portions; }));
+  (planOnly ? state.plan : state.plan.concat(state.listDishes)).forEach(e => activeLines(dishOf(e.dishId), e).forEach(l => { need[l.use] = (need[l.use] || 0) + l.q * e.portions; }));
   const items = Object.keys(need).map(k => {
     const i = ING[k], q = need[k], packs = Math.max(1, Math.ceil(q / i.pack - 1e-6));
     const inCart = i.pantry ? !!state.shopPantry[k] : !state.shopOff[k];
@@ -278,7 +279,7 @@ function vLogin() {
 function previewPlan() {
   const keep = state.plan, id = state.nextId;
   buildPlan(false);
-  const plan = sortedPlan(), total = shopping().total;
+  const plan = sortedPlan(), total = shopping(true).total;
   state.plan = keep; state.nextId = id;
   return { plan, total };
 }
@@ -393,7 +394,7 @@ function vSetup() {
 function tabbar(active) {
   const n = state.plan.length, c = shopping().count;
   const t = (k, l, badge) => `<button class="${active === k ? 'on' : ''}" data-a="tab" data-v="${k}">${l}${badge ? `<b>${badge}</b>` : ''}</button>`;
-  return `<nav class="tabs">${t('home', 'Gerichte')}${t('plan', 'Wochenplan', n)}${t('list', 'Einkauf', c)}</nav>`;
+  return `<nav class="tabs">${t('home', 'Gerichte')}${t('plan', 'Wochenplan', n)}${t('list', 'Liste', c)}</nav>`;
 }
 
 const photo = d => `<div class="photo" style="--h:${d.hue}"><span class="emo">${d.emoji}</span><em>Foto folgt</em></div>`;
@@ -415,7 +416,7 @@ function vHome() {
   const chips = [['alle', 'Alle'], ['pasta', 'Pasta'], ['reis', 'Reis'], ['fleisch', 'Fleisch'], ['veggie', 'Veggie'], ['fisch', 'Fisch'], ['schnell', 'Schnell']]
     .map(([k, t]) => `<button class="chip ${f === k ? 'on' : ''}" data-a="filter" data-v="${k}">${t}</button>`).join('');
   const seg = Object.keys(GROUP_LABEL).map(k => `<button class="${g === k ? 'on' : ''}" data-a="profile" data-v="${k}">${GROUP_LABEL[k]}</button>`).join('');
-  const cards = list.map(({ d, res, i }) => {
+  const card = ({ d, res, i }) => {
     const c = i.c, sw = swapText(res), om = omitText(res), hit = i.goals.filter(x => state.setup.goals.includes(x));
     return `<article class="card" data-a="openDish" data-v="${d.id}">
       <div class="ph-wrap">${photo(d)}<b class="badge ${i.diet.toLowerCase()}">${i.diet}</b>
@@ -427,8 +428,12 @@ function vHome() {
         ${sw.length ? `<div class="notes">${sw.map(t => `<span class="note swap">⇄ ${t}</span>`).join('')}</div>` : ''}
         ${om.length ? `<div class="notes"><span class="note">ohne ${om.join(', ')}</span></div>` : ''}</div>
         <div class="price"><strong>${eur(c.cost)}</strong><small>pro Portion</small></div></div>
+      <button class="tolist" data-a="toList" data-v="${d.id}">🛒 Auf die Liste</button>
     </article>`;
-  }).join('');
+  };
+  const cards = list.map(card).join('');
+  const trends = DISHES.filter(d => d.group === 'trend' && avail(d))
+    .map(d => { const cfg = defaultConfig(d); return card({ d, cfg, res: resolve(d, cfg.variant), i: info(d, cfg) }); }).join('');
   const hidden = all.length - ok.length;
   const none = !ok.length
     ? `<div class="emptybox"><p>Mit deinen Angaben (Ernährung, Allergien, Küche) passt hier gerade nichts.</p><button class="btn" data-a="editSetup">Angaben ändern</button></div>`
@@ -436,9 +441,36 @@ function vHome() {
   return `<div class="screen enter"><header class="hdr">${logoHTML()}<button class="hdr-btn" data-a="editSetup">Angaben</button></header>
     <div class="scroll"><div class="pad-s">
       <div class="seg">${seg}</div>
+      ${trends ? `<div class="sec-h"><h2>🔥 Trends</h2><small>seitlich wischen</small></div><div class="trends">${trends}</div><div class="sec-h"><h2>Gerichte</h2></div>` : ''}
       <div class="chips scroll-x">${chips}</div>
       <div class="cards">${cards}</div>${none}
       ${hidden > 0 && ok.length ? `<p class="hiddennote">${hidden} ${hidden === 1 ? 'Gericht ist' : 'Gerichte sind'} ausgeblendet (Allergie, Ernährung oder Küche).</p>` : ''}</div></div>${tabbar('home')}</div>`;
+}
+
+// Menge für den Fließtext: "200 g Reis", "2 Eier", "1 Zehe Knoblauch"
+const ONE_NAME = { 'Eier': 'Ei', 'Tortilla-Wraps': 'Tortilla-Wrap', 'Cheddar-Scheiben': 'Scheibe Cheddar', 'Frühlingszwiebeln': 'Frühlingszwiebel', 'Burger-Brötchen': 'Burger-Brötchen' };
+function inText(q, u, name) {
+  const amt = fmtQty(q, u);
+  if (u !== 'Stk') return amt + ' ' + name;
+  const num_ = amt.replace(' Stk', '');
+  return num_ + ' ' + (q <= 1 ? (ONE_NAME[name] || name) : name);
+}
+const HEAT = {
+  a: 'Höchste Hitze, Stufe 9 von 9',
+  h: 'Hohe Hitze, Stufe 7–8 von 9',
+  m: 'Mittlere Hitze, Stufe 5–6 von 9',
+  k: 'Kleine Hitze, Stufe 2–3 von 9',
+  r: 'Zum Aufkochen Stufe 9 von 9, dann kleine Hitze, Stufe 2–3 von 9'
+};
+// Herdstufe aus dem Schritt-Text ableiten ('' = kein Herd). 4. Feld im Rezept überschreibt.
+function heatOf(t) {
+  if (/Ofen|Airfryer \(|backen|vorheizen|Mikrowelle|auftauen|antauen/.test(t) && !/Pfanne|Topf/.test(t)) return '';
+  if (/Reis nach Packungsangabe|Langkornreis nach|reis nach Packungsangabe/i.test(t)) return 'r';
+  if (/Wasser aufkochen|Salzwasser/.test(t)) return 'a';
+  if (/köcheln|kleiner Hitze|stocken|schmelzen|ziehen lassen/.test(t)) return 'k';
+  if (/stark|sehr heiß|scharf|kräftig/.test(t)) return 'h';
+  if (/braten|brät|erhitzen|rösten|anschwitzen|dämpfen|\bkochen|mitkochen|garen|erwärmen|einkochen|aufkochen|mitrösten/i.test(t)) return 'm';
+  return '';
 }
 
 // ---------------------------------------------------------------- Rezept (aus recipes.js, passt sich an Tausch/Weglassen/Portionen an)
@@ -452,8 +484,8 @@ function recipeOf(d, cfg) {
   const raw = [];
   base.steps.forEach(x => { if (x === '@') { if (vr) vr.steps.forEach(y => raw.push(y)); } else raw.push(x); });
   const steps = [];
-  raw.forEach(([text, u, min]) => {
-    const keys = [];
+  raw.forEach(([text, u, min, heat]) => {
+    const keys = [], said = new Set();
     let dropped = false;
     const render = str => {                       // null = eine Zutat fehlt
       let miss = false; const loc = [];
@@ -462,7 +494,11 @@ function recipeOf(d, cfg) {
         const have = body.split('+').filter(k => map[k]);
         if (!have.length) { miss = true; return ''; }
         have.forEach(k => loc.push(k));
-        return list(have.map(k => nameOf(map[k])));
+        const dash = str.charAt(str.indexOf(m) + m.length) === '-';   // "Joghurt-Sauce": ohne Menge
+        return list(have.map(k => {
+          if (dash || said.has(k)) return nameOf(map[k]);
+          said.add(k); return inText(map[k].q * n, ING[map[k].use].u, nameOf(map[k]));
+        }));
       });
       return miss ? null : { text: out, keys: loc };
     };
@@ -478,10 +514,19 @@ function recipeOf(d, cfg) {
     t = r.text.replace(/\s+/g, ' ').replace(/ ([,.!])/g, '$1').replace(/^[\s,.]+/, '').trim();
     if (!/[A-Za-zÄÖÜäöü]/.test(t)) return;
     t = t.charAt(0).toUpperCase() + t.slice(1);
+    // Öl und Salz stehen oft als Wort im Satz → Menge davorsetzen
+    [['oel', 'Öl'], ['salz', 'Salz'], ['olivenoel', 'Öl']].forEach(([k, w]) => {
+      if (!map[k] || said.has(k) || !keys.includes(k)) return;
+      const re = new RegExp('(?<![\\p{L}])(?:([Ee]twas|[Rr]eichlich) )?' + w + '(?![\\p{L}])', 'u');
+      if (!re.test(t) || t.includes('Prise ' + w)) return;
+      t = t.replace(re, fmtQty(map[k].q * n, ING[map[k].use].u) + ' ' + (map[k].use === k ? w : nameOf(map[k]))); said.add(k);
+    });
+    const h = heat != null ? heat : heatOf(t);
+    if (h) t += ' ' + HEAT[h] + '.';
     steps.push({ text: t, min: dropped ? 0 : (min || 0), chips: [...new Set(keys)].map(chip) });
   });
   const ex = activeLines(d, cfg).filter(l => l.extra);   // vom Nutzer dazugebuchte Extras
-  if (ex.length) steps.push({ text: 'Zum Schluss dazugeben: ' + list(ex.map(nameOf)) + '.', min: 0, chips: ex.map(l => chip(l.k)) });
+  if (ex.length) steps.push({ text: 'Zum Schluss dazugeben: ' + list(ex.map(l => inText(l.q * n, ING[l.use].u, nameOf(l)))) + '.', min: 0, chips: ex.map(l => chip(l.k)) });
   return { prep: vr && vr.prep != null ? vr.prep : base.prep, cook: vr && vr.cook != null ? vr.cook : base.cook, diff: base.diff, steps };
 }
 
@@ -522,12 +567,13 @@ function vDish() {
     <div class="scroll"><div class="hero">${photo(d)}<span class="pricebadge"><b>${eur(c.cost)}</b> / Portion</span></div>
       <div class="pad-s">
         <h1 class="dish-h">${d.name}${v ? ' <span>' + v.name + '</span>' : ''}</h1>
-        <div class="tagchips"><span class="tchip ${inf.diet.toLowerCase()}">${inf.diet}</span><span class="tchip">${editing ? 'Plan: ' + state.plan.find(e => e.id === state.editing).day : GROUP_LABEL[d.group]}</span><span class="tchip">${rc.diff}</span>${inf.goals.map(g => `<span class="tchip goal">${GOAL_LABEL[g].replace(' (unter 20 Min)', '')}</span>`).join('')}</div>
+        <div class="tagchips"><span class="tchip ${inf.diet.toLowerCase()}">${inf.diet}</span><span class="tchip">${editing ? 'Plan: ' + state.plan.find(e => e.id === state.editing).day : GROUP_LABEL[d.group] || 'Trend'}</span><span class="tchip">${rc.diff}</span>${inf.goals.map(g => `<span class="tchip goal">${GOAL_LABEL[g].replace(' (unter 20 Min)', '')}</span>`).join('')}</div>
         ${adapted}
         ${variants}
         <div class="stepper-row"><span>Portionen</span><div class="stepper">
           <button data-a="portion" data-v="-1">−</button><b>${n}</b><button data-a="portion" data-v="1">+</button></div></div>
         <div class="stats"><div><span>🍽️</span><b>${n}</b><small>${n === 1 ? 'Portion' : 'Portionen'}</small></div><div><span>⏱️</span><b>${rc.prep + rc.cook} Min.</b><small>Zeit</small></div><div><span>🔥</span><b>${num(c.kcal)}</b><small>kcal</small></div><div><span>💪</span><b>${num(c.prot)} g</b><small>Protein</small></div></div>
+        ${d.tt ? `<a class="ttbtn" href="https://www.tiktok.com/search?q=${encodeURIComponent(d.tt)}" target="_blank" rel="noopener noreferrer">▶ Auf TikTok ansehen</a>` : ''}
         <button class="seehint" data-a="jump" data-v="sec-rezept">Rezept ansehen ↓</button>
         <nav class="dtabs"><button data-a="jump" data-v="sec-zutaten">Zutaten</button>${extraRows ? '<button data-a="jump" data-v="sec-extras">Extras</button>' : ''}<button data-a="jump" data-v="sec-rezept">Rezept</button></nav>
         <div class="tagbox">
@@ -550,12 +596,12 @@ function vDish() {
             + rv.filter(x => x.c).slice(-5).reverse().map(x => `<div class="rvitem"><span class="stars">${stars(x.s)}</span><p>${esc(x.c)}</p></div>`).join(''); })()}
         <div class="gap"></div>
       </div></div>
-    <div class="cta"><div><small>${n} ${n === 1 ? 'Portion' : 'Portionen'}</small><strong>${eur(c.total)}</strong></div>
-      <button class="btn" data-a="${editing ? 'doneEdit' : 'addPlan'}">${editing ? 'Fertig' : 'Zum Wochenplan'}</button></div></div>`;
+    <div class="cta"><button class="btn ghost listbtn" data-a="draftToList">Auf die Liste</button><div><small>${n} ${n === 1 ? 'Portion' : 'Portionen'}</small><strong>${eur(c.total)}</strong></div>
+      <button class="btn" data-a="${editing ? 'doneEdit' : 'addPlan'}">${editing ? 'Fertig' : 'Zum Wochenplan'}</button></div>${tabbar(editing ? 'plan' : 'home')}</div>`;
 }
 
 function vPlan() {
-  const sh = shopping(), b = state.setup.budget, over = sh.total - b, pct = Math.min(100, sh.total / b * 100);
+  const sh = shopping(true), b = state.setup.budget, over = sh.total - b, pct = Math.min(100, sh.total / b * 100);
   const rows = sortedPlan().map(e => {
     const d = dishOf(e.dishId), c = calc(d, e), res = resolve(d, e.variant), sw = swapText(res), om = omitText(res);
     return `<div class="dcard"><div class="dtop"><span class="dlab">${e.day === ONE ? 'Einzeln' : e.day}</span>
@@ -592,11 +638,13 @@ function vList() {
   const pan = sh.items.filter(x => x.i.pantry);
   if (pan.length) html += `<div class="sec-h"><h2>Vorrat</h2><small>hast du wahrscheinlich – nur ankreuzen, wenn nicht</small></div><div class="rows">${pan.map(itemRow).join('')}</div>`;
   const empty = !sh.items.length;
-  return `<div class="screen enter"><header class="hdr"><span class="hdr-title big">Einkauf</span></header>
+  return `<div class="screen enter"><header class="hdr"><span class="hdr-title big">Liste</span></header>
     <div class="scroll"><div class="pad-s">
-      ${empty ? '<div class="emptybox"><p>Deine Liste ist leer. Plane erst ein paar Gerichte.</p><button class="btn" data-a="tab" data-v="home">Gerichte ansehen</button></div>' : `
+      ${empty ? '<div class="emptybox"><p>Deine Liste ist leer. Tippe bei einem Gericht auf „Auf die Liste“ oder plane die Woche.</p><button class="btn" data-a="tab" data-v="home">Gerichte ansehen</button></div>' : `
       <div class="sum"><div><small>Warenkorb</small><b>${eur(sh.total)}</b></div><div><small>davon verbraucht</small><b>${eur(sh.used)}</b></div><div><small>${sh.count} Artikel</small><b>${fee ? '+ ' + eur(fee) : 'Lieferung frei'}</b></div></div>
       <div class="two"><button class="btn ghost" data-a="copy">Kopieren</button><button class="btn ghost" data-a="share">Teilen</button></div>
+      ${state.listDishes.length ? `<div class="sec-h"><h2>Direkt hinzugefügt</h2><small>tippen zum Entfernen</small></div>
+        <div class="chips">${state.listDishes.map(e => `<button class="chip" data-a="unlist" data-v="${e.id}">${entryName(e)} · ${e.portions}× ✕</button>`).join('')}</div>` : ''}
       ${html}`}<div class="gap"></div></div></div>
     <div class="foot tight"><button class="btn block" data-a="orderOpen" ${empty ? 'disabled' : ''}>Bestellen · ${eur(sh.total + fee)}</button></div>${tabbar('list')}</div>`;
 }
@@ -631,7 +679,7 @@ function vSheet() {
   } else if (s.type === 'swap') {
     const cur = state.plan.find(e => e.id === s.id), curD = dishOf(cur.dishId), curC = calc(curD, defaultConfig(curD)).cost;
     const ath = who() === 'athlet';
-    let pool = DISHES.filter(d => d.group === who() && avail(d)); if (!pool.length) pool = DISHES.filter(avail);   // wie beim Plan-Bau
+    let pool = DISHES.filter(d => d.group === who() && avail(d)); if (!pool.length) pool = DISHES.filter(d => d.group !== 'trend' && avail(d));   // wie beim Plan-Bau
     const all = pool.map(d => ({ d, c: calc(d, defaultConfig(d)), t: minTime(d) }));
     const sorted = all.map(x => x.c.cost).sort((p, q) => p - q), med = sorted[Math.floor((sorted.length - 1) / 2)];
     const f = s.f || [];
@@ -694,6 +742,7 @@ function vCook() {
       <button class="thead" data-a="tap" data-v="${t.id}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M5 4 2.5 6.5M19 4l2.5 2.5"/></svg>
         <span class="tl">${t.done ? t.label + ' ist fertig!' : t.label}</span>
         <b id="tm-${t.id}">${t.done ? 'Tippen' : mmss(t.paused ? t.left : t.end - Date.now())}</b></button>
+      <button class="treset" data-a="treset" data-v="${t.id}" aria-label="Timer zurücksetzen">↺ Reset</button>
       ${open ? `<div class="tmenu"><button data-a="tpause" data-v="${t.id}">${t.paused ? '▶ Weiter' : '⏸ Pause'}</button><button data-a="tcancel" data-v="${t.id}">✕ Abbrechen</button></div>` : ''}</div>`;
   }).join('')}</div>` : '';
   return `<div class="screen enter setup cook"><header class="hdr"><button class="icon" data-a="cookEnd" aria-label="Beenden">←</button>
@@ -746,13 +795,18 @@ function tick() {
 function timerStart(min, i) {
   const d = dishOf(state.draft.dishId), st = recipeOf(d, state.draft).steps[i];
   const label = st.chips.length ? st.chips[0].name : 'Schritt ' + (i + 1);
-  state.timers.push({ id: ++state.tmSeq, dish: d.id, i, label, end: Date.now() + min * 60000, left: min * 60000, paused: false, done: false });
+  state.timers.push({ id: ++state.tmSeq, dish: d.id, i, label, dur: min * 60000, end: Date.now() + min * 60000, left: min * 60000, paused: false, done: false });
   if (!tickId) tickId = setInterval(tick, 250);
 }
 function timerPause(id) {
   const t = state.timers.find(x => x.id === id); if (!t || t.done) return;
   if (t.paused) { t.end = Date.now() + t.left; t.paused = false; if (!tickId) tickId = setInterval(tick, 250); }
   else { t.left = Math.max(0, t.end - Date.now()); t.paused = true; }
+}
+function timerReset(id) {
+  const t = state.timers.find(x => x.id === id); if (!t) return;
+  Object.assign(t, { end: Date.now() + t.dur, left: t.dur, paused: false, done: false });
+  if (!tickId) tickId = setInterval(tick, 250);
 }
 function timerCancel(id) { state.timers = state.timers.filter(t => t.id !== id); if (state.tmOpen === id) state.tmOpen = null; }
 function timersClear() { state.timers = []; state.tmOpen = null; clearInterval(tickId); tickId = 0; }
@@ -801,6 +855,12 @@ function copyText(text) {
 function addToPlan(day, cfg) { state.plan.push(Object.assign(clone(cfg), { id: state.nextId++, day })); }
 
 // Abneigung per Suchfeld hinzufügen
+// Gleiches Gericht nochmal → Eintrag ersetzen (nimmt neue Extras/Abwahlen mit), nicht doppelt zählen
+function addToList(cfg) {
+  state.listDishes = state.listDishes.filter(e => !(e.dishId === cfg.dishId && e.variant === cfg.variant));
+  state.listDishes.push(Object.assign(clone(cfg), { id: state.nextId++ }));
+  toast('Auf die Liste gesetzt');
+}
 function addDislike(text) {
   const t = (text || '').trim().toLowerCase();
   if (t.length > 1 && !state.setup.dislikes.includes(t)) state.setup.dislikes.push(t);
@@ -856,6 +916,9 @@ function act(a, v) {
     case 'profile': s.who = v; state.filter = 'alle'; break;
     case 'tab': go(v); return;
     case 'openDish': state.draft = defaultConfig(dishOf(v)); state.editing = null; go('dish'); return;
+    case 'toList': addToList(defaultConfig(dishOf(v))); break;
+    case 'draftToList': addToList(state.draft); break;
+    case 'unlist': state.listDishes = state.listDishes.filter(e => e.id !== +v); break;
     case 'quickAdd': state.sheet = { type: 'day', cfg: defaultConfig(dishOf(v)) }; break;
 
     // --- Gericht-Seite
@@ -864,6 +927,7 @@ function act(a, v) {
     case 'tstart': timerStart(+v, state.cookI); break;
     case 'tap': { const t = state.timers.find(x => x.id === +v); if (t && t.done) timerCancel(+v); else state.tmOpen = state.tmOpen === +v ? null : +v; break; }
     case 'tpause': timerPause(+v); state.tmOpen = null; break;
+    case 'treset': timerReset(+v); state.tmOpen = null; break;
     case 'tcancel': timerCancel(+v); break;
     case 'cookNext': state.cookI++; state.anim = true; break;
     case 'cookPrev': state.cookI = Math.max(0, state.cookI - 1); state.anim = true; state.back = true; break;

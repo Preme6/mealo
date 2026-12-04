@@ -142,7 +142,19 @@ const ING = {
   edamame:      ing('Edamame (TK)', 'g', 250, 1.99, 11, 120, TK, { al: ['soja'], kw: 'soja' }),
   spinat:       ing('Blattspinat (TK)', 'g', 450, 1.19, 3, 25, TK),
   pommes:       ing('Pommes (TK)', 'g', 750, 1.59, 3, 150, TK, { carb: 1, saat: 1, kw: 'kartoffel' }),
-  beeren:       ing('Beerenmix (TK)', 'g', 300, 1.99, 1, 45, TK)
+  beeren:       ing('Beerenmix (TK)', 'g', 300, 1.99, 1, 45, TK),
+
+  // ---- Trends
+  sushireis:    ing('Sushireis', 'g', 500, 1.99, 7, 355, TR, { carb: 1, kw: 'reis' }),
+  nori:         ing('Nori-Blätter', 'Stk', 10, 1.99, 1, 10, TR, { kw: 'algen' }),
+  fruehfleisch: ing('Frühstücksfleisch', 'g', 340, 2.99, 13, 280, TR, { kd: ['schwein'], alt: ['huhn', 'tofu'], kw: 'schwein fleisch' }),
+  reisnudeln:   ing('Reisnudeln', 'g', 250, 1.79, 6, 360, TR, { carb: 1, kw: 'nudeln' }),
+  tomyum:       ing('Tom-Yum-Paste', 'g', 100, 1.99, 4, 150, TR, { al: ['krebs', 'fisch'], kd: ['krebs', 'fisch'], alt: ['currypaste'], kw: 'scharf' }),
+  gochujang:    ing('Gochujang', 'g', 200, 3.49, 5, 220, TR, { al: ['soja', 'gluten'], carb: 1, kw: 'scharf chili' }),
+  enoki:        ing('Enoki-Pilze', 'g', 150, 1.99, 2.7, 37, OG, { kw: 'pilz pilze' }),
+  huhn_halal:   ing('Hähnchenschenkelfilet (halal)', 'g', 500, 5.49, 19, 150, FL, { kd: ['gefluegel'], alt: ['tofu'], kw: 'huhn hähnchen chicken geflügel fleisch' }),
+  lib_gewuerz:  ing('Libanesische Gewürzmischung', 'g', 50, 2.49, 10, 250, TR, { al: ['sesam'] }),
+  toum:         ing('Toum (Knoblauchcreme)', 'g', 150, 2.49, 1, 500, KR, { kw: 'knoblauch' })
 };
 // Suchwörter vorbereiten (Name + kw), für "Was magst du nicht"
 Object.keys(ING).forEach(k => {
@@ -330,5 +342,28 @@ const DISHES = [
     sub: 'Putenhack, Süßkartoffel, Paprika, Spinat',
     base: [['hack_pute', 150], ['suessk', 150, 'opt'], ['paprika', 0.5, 'opt'], ['spinat', 80, 'opt'], ['zwiebel', 25, 'opt'], ['knoblauch', 1, 'opt'], ['oel', 5], ['paprikapulver', 2], ['salz', 1]],
     extras: [['avocado', 0.5], ['ei', 1], ['feta', 30]],
-    steps: ['Süßkartoffel würfeln, in Öl 10 Min. braten.', 'Putenhack und Zwiebel zugeben, krümelig braten.', 'Paprika und Spinat unterrühren.', 'Würzen und servieren.'] }
+    steps: ['Süßkartoffel würfeln, in Öl 10 Min. braten.', 'Putenhack und Zwiebel zugeben, krümelig braten.', 'Paprika und Spinat unterrühren.', 'Würzen und servieren.'] },
+
+  // =============== TRENDS ===============
+  { id: 'musubi', group: 'trend', name: 'Musubi', emoji: '🍙', hue: 340, time: 35, tags: ['reis'], eq: [['herd']], goals: [], tt: 'Spam Musubi',
+    sub: 'Reisblock mit glasiertem Frühstücksfleisch im Nori-Mantel',
+    base: [['sushireis', 90], ['fruehfleisch', 100], ['nori', 1], ['sojasauce', 15, 'opt'], ['honig', 8, 'opt'], ['sesam', 3, 'opt'], ['oel', 5]],
+    extras: [['ei', 1], ['avocado', 0.5], ['sriracha', 10], ['mayo', 15]] },
+  { id: 'tomyum', group: 'trend', name: 'Tom-Yum-Nudeln', emoji: '🍜', hue: 8, time: 25, tags: [], eq: [['herd']], goals: [], tt: 'Tom Yum Nudeln',
+    sub: 'Scharf-saure Reisnudeln mit Garnelen und Kokosmilch',
+    base: [['reisnudeln', 90], ['garnelen', 100], ['tomyum', 20], ['kokosmilch', 80], ['champ', 80, 'opt'], ['cherry', 60, 'opt'], ['zitrone', 0.25, 'opt'], ['koriander', 0.2, 'opt'], ['oel', 5]],
+    extras: [['ei', 1], ['edamame', 50], ['sriracha', 10]] },
+  { id: 'bigmactacos', group: 'trend', name: 'Big-Mac-Tacos', emoji: '🌮', hue: 40, time: 20, tags: [], eq: [['herd']], goals: [], tt: 'Big Mac Tacos',
+    sub: 'Smash-Hack auf Wraps mit Burger-Sauce',
+    base: [['wrap', 2], ['hack_rind', 130], ['cheddar', 2], ['eisberg', 40, 'opt'], ['zwiebel', 20, 'opt'], ['gewuerzgurke', 30, 'opt'], ['mayo', 25, 'opt'], ['ketchup', 10, 'opt'], ['salz', 1], ['pfeffer', 0.5]],
+    extras: [['bacon', 30], ['jalapeno', 15], ['pommes', 200]] },
+  { id: 'enoki', group: 'trend', name: 'Gochujang-Enoki mit Reis', emoji: '🍄', hue: 14, time: 20, tags: ['reis'], eq: [['herd']], goals: [], tt: 'Gochujang Enoki',
+    sub: 'Würzig-süße Enoki-Pilze auf Reis',
+    base: [['reis', 80], ['enoki', 150], ['gochujang', 20], ['sojasauce', 10, 'opt'], ['honig', 8, 'opt'], ['knoblauch', 1, 'opt'], ['fruehlingszwiebel', 0.5, 'opt'], ['sesam', 3, 'opt'], ['oel', 10]],
+    extras: [['ei', 1], ['tofu', 100], ['edamame', 50]] },
+  { id: 'citychicken', group: 'trend', name: 'City Chicken', emoji: '🍗', hue: 32, time: 35, tags: [], eq: [['herd']], goals: [], tt: 'Nhas Chicken',
+    sub: 'Halal-Hähnchen libanesisch gewürzt, Toum, Hummus, Fladenbrot',
+    base: [['huhn_halal', 180], ['lib_gewuerz', 5], ['olivenoel', 10], ['zitrone', 0.25, 'opt'], ['salz', 2], ['toum', 30, 'opt'], ['hummus', 50, 'opt'], ['fladenbrot', 0.5], ['gewuerzgurke', 30, 'opt'], ['tomate', 60, 'opt']],
+    extras: [['gurke', 0.25], ['rotkohl', 40], ['jalapeno', 15], ['pommes', 200]] }
+
 ];
