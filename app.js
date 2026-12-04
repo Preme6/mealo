@@ -19,6 +19,16 @@ const GOALS = [['lowcarb', 'Low Carb'], ['lowfat', 'Wenig Fett'], ['lowsugar', '
   ['kalarm', 'Kalorienarm'], ['schnell', 'Schnell (unter 20 Min)'], ['guenstig', 'Günstig']];
 const GOAL_LABEL = Object.fromEntries(GOALS);
 
+// Halal: Wer "Halal" wählt, sieht bei jedem Fleisch (Rind, Lamm, Geflügel) "Halal-" vor dem Namen –
+// in Einkaufsliste, Rezept und Zutaten. Ohne Halal-Auswahl bleibt alles wie bisher.
+// TODO: Halal-Fleisch ist oft teurer → Preise später eigene Halal-Preise geben.
+const HALAL_MEAT = ['rind', 'lamm', 'gefluegel'];
+Object.values(ING).forEach(i => {
+  if (!i.kd.some(x => HALAL_MEAT.includes(x)) || i.kd.includes('schwein')) return;
+  const base = i.n;
+  Object.defineProperty(i, 'n', { get: () => (state.setup.diet.includes('halal') ? 'Halal-' : '') + base, enumerable: true });
+});
+
 // ---------------------------------------------------------------- State
 const state = {
   cookI: 0, timers: [], tmOpen: null, tmSeq: 0, lock: null,
