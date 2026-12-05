@@ -29,6 +29,17 @@ Object.values(ING).forEach(i => {
   Object.defineProperty(i, 'n', { get: () => (state.setup.diet.includes('halal') ? 'Halal-' : '') + base, enumerable: true });
 });
 
+// Preise je Laden: Aldi/Lidl = Discounter-Preis (ing()), REWE/Edeka = Supermarkt-Preis (PRICE_S in data.js).
+// Alles Richtpreise (Stand Dez. 2026) – exakte Preise kommen später direkt von den Märkten.
+const STORES = [['aldi', 'Aldi'], ['lidl', 'Lidl'], ['rewe', 'REWE'], ['edeka', 'Edeka']];
+const SUPERMARKT = ['rewe', 'edeka'];
+const PRICE_NOTE = 'Richtpreise, Stand Dez. 2026 – im Markt kann es abweichen, Angebote nicht eingerechnet. Lidl wird wie Aldi gerechnet, Edeka wie REWE.';
+Object.values(ING).forEach(i => {
+  const pd = i.price;
+  Object.defineProperty(i, 'price', { get: () => (SUPERMARKT.includes(state.setup.store) && i.ps ? i.ps : pd), enumerable: true });
+});
+const storeName = () => STORES.find(x => x[0] === state.setup.store)[1];
+
 // ---------------------------------------------------------------- State
 const state = {
   cookI: 0, timers: [], tmOpen: null, tmSeq: 0, lock: null,
@@ -37,6 +48,7 @@ const state = {
   setup: {
     step: 0, page: null, who: 'single', people: 4, budget: 45, days: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'],
     diet: [],              // leer = "Alles"
+    store: 'aldi',         // Preisbasis: aldi | lidl | rewe | edeka
     allergy: 'nein', allergens: [],
     dislikes: [],          // Suchwörter in Kleinbuchstaben, z.B. 'zwiebeln'
     goals: [],
@@ -60,6 +72,7 @@ const state = {
 // ---------------------------------------------------------------- Helfer
 const app = document.getElementById('app');
 const eur = n => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+const ca = n => 'ca. ' + eur(n);   // Richtpreis-Anzeige
 const num = n => Math.round(n).toLocaleString('de-DE');
 const dishOf = id => DISHES.find(d => d.id === id);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -260,7 +273,7 @@ function listText() {
   });
   const pan = sh.items.filter(x => x.i.pantry && x.inCart);
   if (pan.length) { out.push('VORRAT'); pan.forEach(x => out.push('- ' + x.i.n + ' (' + eur(x.price) + ')')); out.push(''); }
-  out.push('Summe: ' + eur(sh.total));
+  out.push('Summe: ' + ca(sh.total) + ' (Preise wie bei ' + storeName() + ', Richtwerte)');
   return out.join('\n');
 }
 
@@ -301,7 +314,8 @@ function setupSummary() {
     dis: s.dislikes.length ? s.dislikes.map(cap).join(', ') : 'Nichts ausgeschlossen',
     goals: s.goals.length ? s.goals.map(g => GOAL_LABEL[g].replace(' (unter 20 Min)', '')).join(', ') : 'Nichts gewählt',
     tools: s.tools.length === Object.keys(TOOLS).length ? 'Alles vorhanden' : (s.tools.map(t => TOOLS[t]).join(', ') || 'Nichts gewählt'),
-    days: s.days.length === 7 ? 'Alle 7 Tage' : (s.days.join(', ') || 'Kein Tag')
+    days: s.days.length === 7 ? 'Alle 7 Tage' : (s.days.join(', ') || 'Kein Tag'),
+    store: storeName()
   };
 }
 function vSetup() {
@@ -339,7 +353,7 @@ function vSetup() {
     const rows = top3.map(e => {
       const d = dishOf(e.dishId), c = calc(d, e);
       return `<div class="mini"><div class="thumb" style="--h:${d.hue}">${d.emoji}</div>
-        <div class="mt2"><small>${e.day}</small><b>${entryName(e)}</b></div><div class="price"><strong>${eur(c.total)}</strong></div></div>`;
+        <div class="mt2"><small>${e.day}</small><b>${entryName(e)}</b></div><div class="price"><strong>${ca(c.total)}</strong></div></div>`;
     }).join('');
     q = '';
     body = `<div class="done-hero"><svg class="check" viewBox="0 0 80 80"><circle cx="40" cy="40" r="34"/><path d="M24 41 l11 11 l21 -23"/></svg>
@@ -349,7 +363,7 @@ function vSetup() {
         <div><small>Budget pro Woche</small><b>${eur(s.budget)}</b></div>
         <div><small>Allergien</small><b>${alg}</b></div></div>
       ${top3.length ? `<div class="prevcard rise" style="--d:.65s">
-        <div class="pt"><span>Dein Wochenplan</span><span class="deal ${over ? 'bad' : ''}"><b>${eur(pv.total)}</b> von ${eur(s.budget)}</span></div>
+        <div class="pt"><span>Dein Wochenplan</span><span class="deal ${over ? 'bad' : ''}"><b>${ca(pv.total)}</b> von ${eur(s.budget)}</span></div>
         <div class="bar"><i class="${over ? 'over' : ''}" style="width:${pct}%"></i></div>
         <div class="minilist">${rows}</div></div>`
         : '<p class="hint">Mit diesen Angaben passt noch kein Gericht – über „Mehr anpassen“ kannst du Einstellungen lockern.</p>'}`;
@@ -359,12 +373,16 @@ function vSetup() {
     const m = setupSummary();
     q = 'Mehr anpassen';
     const row = (p, t) => `<button class="opt link-row" data-a="openPage" data-v="${p}"><b>${t}</b><span>${m[p]}</span></button>`;
-    body = row('diet', 'Ernährung') + row('dis', 'Was magst du nicht') + row('goals', 'Worauf achtest du') + row('tools', 'Küche') + row('days', 'Tage')
+    body = row('store', 'Wo kaufst du ein?') + row('diet', 'Ernährung') + row('dis', 'Was magst du nicht') + row('goals', 'Worauf achtest du') + row('tools', 'Küche') + row('days', 'Tage')
       + `<button class="link" data-a="basics">Für wen, Budget oder Allergien ändern</button>`;
     foot = `<div class="foot"><button class="btn block" data-a="build">${state.plan.length ? 'Plan neu erstellen' : 'Plan anzeigen'}</button></div>`;
   } else {
     back = 'closePage';
-    if (page === 'days') {
+    if (page === 'store') {
+      q = 'Wo kaufst du meistens ein?';
+      body = '<div class="chips big">' + STORES.map(([k, t]) => chip('store', k, s.store === k, t)).join('') + '</div>'
+        + `<p class="hint">${PRICE_NOTE}</p>`;
+    } else if (page === 'days') {
       q = 'An welchen Tagen kochst du?'; ok = s.days.length > 0;
       body = '<div class="chips big">' + DAYS.map(d => chip('day', d, s.days.includes(d), d)).join('') + '</div>'
         + `<p class="hint">${s.days.length} ${s.days.length === 1 ? 'Tag' : 'Tage'} ausgewählt</p>`;
@@ -437,7 +455,7 @@ function vHome() {
           ${hit.map(x => `<span class="goal">✓ ${GOAL_LABEL[x].replace(' (unter 20 Min)', '')}</span>`).join('')}</div>
         ${sw.length ? `<div class="notes">${sw.map(t => `<span class="note swap">⇄ ${t}</span>`).join('')}</div>` : ''}
         ${om.length ? `<div class="notes"><span class="note">ohne ${om.join(', ')}</span></div>` : ''}</div>
-        <div class="price"><strong>${eur(c.cost)}</strong><small>pro Portion</small></div></div>
+        <div class="price"><strong>${ca(c.cost)}</strong><small>pro Portion</small></div></div>
       <button class="tolist" data-a="toList" data-v="${d.id}">🛒 Auf die Liste</button>
     </article>`;
   };
@@ -574,7 +592,7 @@ function vDish() {
       ${sw.map(x => `<span class="note swap">⇄ ${x}</span>`).join('')}${om.map(x => `<span class="note">ohne ${x}</span>`).join('')}</div>` : '';
   return `<div class="screen enter"><header class="hdr"><button class="icon" data-a="back" aria-label="Zurück">←</button>
       <span class="hdr-title">${d.name}</span><span class="spacer"></span></header>
-    <div class="scroll"><div class="hero">${photo(d)}<span class="pricebadge"><b>${eur(c.cost)}</b> / Portion</span></div>
+    <div class="scroll"><div class="hero">${photo(d)}<span class="pricebadge"><b>${ca(c.cost)}</b> / Portion</span></div>
       <div class="pad-s">
         <h1 class="dish-h">${d.name}${v ? ' <span>' + v.name + '</span>' : ''}</h1>
         <div class="tagchips"><span class="tchip ${inf.diet.toLowerCase()}">${inf.diet}</span><span class="tchip">${editing ? 'Plan: ' + state.plan.find(e => e.id === state.editing).day : GROUP_LABEL[d.group] || 'Trend'}</span><span class="tchip">${rc.diff}</span>${inf.goals.map(g => `<span class="tchip goal">${GOAL_LABEL[g].replace(' (unter 20 Min)', '')}</span>`).join('')}</div>
@@ -606,7 +624,7 @@ function vDish() {
             + rv.filter(x => x.c).slice(-5).reverse().map(x => `<div class="rvitem"><span class="stars">${stars(x.s)}</span><p>${esc(x.c)}</p></div>`).join(''); })()}
         <div class="gap"></div>
       </div></div>
-    <div class="cta"><div class="ctaprice"><small>${n} ${n === 1 ? 'Portion' : 'Portionen'} · </small><strong>${eur(c.total)}</strong></div>
+    <div class="cta"><div class="ctaprice"><small>${n} ${n === 1 ? 'Portion' : 'Portionen'} · </small><strong>${ca(c.total)}</strong></div>
       <div class="ctabtns">${editing
         ? `<button class="btn ghost" data-a="draftToList">Auf die Liste</button><button class="btn" data-a="doneEdit">Fertig</button>`
         : `<button class="btn" data-a="draftToList">Auf die Liste</button><button class="btn ghost" data-a="addPlan">Zum Wochenplan</button>`}</div></div>${tabbar(editing ? 'plan' : 'home')}</div>`;
@@ -621,13 +639,13 @@ function vPlan() {
       <div class="dmain tapcard" data-a="openEntry" data-v="${e.id}"><div class="dthumb" style="--h:${d.hue}">${d.emoji}</div>
         <div class="dinfo"><h3>${entryName(e)}</h3><p>⏱ ${timeOf(d, e.variant)} Min. · ${e.portions} ${e.portions === 1 ? 'Portion' : 'Portionen'}</p>
           ${sw.length || om.length ? `<div class="notes">${sw.map(t => `<span class="note swap">⇄ ${t}</span>`).join('')}${om.map(t => `<span class="note">ohne ${t}</span>`).join('')}</div>` : ''}</div>
-        <div class="price"><strong>${eur(c.total)}</strong><i class="chev">›</i></div></div>
+        <div class="price"><strong>${ca(c.total)}</strong><i class="chev">›</i></div></div>
       <div class="acts"><button data-a="remove" data-v="${e.id}">Entfernen</button></div></div>`;
   }).join('');
   const body = state.plan.length ? rows : `<div class="emptybox"><p>Noch nichts geplant.</p><button class="btn" data-a="regen">Plan vorschlagen</button></div>`;
   return `<div class="screen enter"><header class="hdr"><span class="hdr-title big">Wochenplan</span></header>
     <div class="scroll"><div class="pad-s">
-      <div class="meter"><div class="mt"><span>Einkauf</span><b>${eur(sh.total)}</b><span>von ${eur(b)}</span></div>
+      <div class="meter"><div class="mt"><span>Einkauf</span><b>${ca(sh.total)}</b><span>von ${eur(b)}</span></div>
         <div class="bar"><i class="${over > 0 ? 'over' : ''}" style="width:${pct}%"></i></div>
         <p class="${over > 0 ? 'bad' : ''}">${over > 0 ? eur(over) + ' über dem Budget' : eur(-over) + ' unter dem Budget'} · davon verbraucht ${eur(sh.used)} (Rest bleibt im Schrank)</p></div>
       <div class="entries">${body}</div>
@@ -653,7 +671,9 @@ function vList() {
   return `<div class="screen enter"><header class="hdr"><span class="hdr-title big">Liste</span></header>
     <div class="scroll"><div class="pad-s">
       ${empty ? '<div class="emptybox"><p>Deine Liste ist leer. Tippe bei einem Gericht auf „Auf die Liste“ oder plane die Woche.</p><button class="btn" data-a="tab" data-v="home">Gerichte ansehen</button></div>' : `
-      <div class="sum"><div><small>Warenkorb</small><b>${eur(sh.total)}</b></div><div><small>davon verbraucht</small><b>${eur(sh.used)}</b></div><div><small>${sh.count} Artikel</small><b>${fee ? '+ ' + eur(fee) : 'Lieferung frei'}</b></div></div>
+      <div class="sum"><div><small>Warenkorb</small><b>${ca(sh.total)}</b></div><div><small>davon verbraucht</small><b>${eur(sh.used)}</b></div><div><small>${sh.count} Artikel</small><b>${fee ? '+ ' + eur(fee) : 'Lieferung frei'}</b></div></div>
+      <div class="storebar"><small>Preise wie bei</small><div class="chips">${STORES.map(([k, t]) => `<button class="chip ${state.setup.store === k ? 'on' : ''}" data-a="store" data-v="${k}">${t}</button>`).join('')}</div>
+        <p class="pnote">${PRICE_NOTE}</p></div>
       <div class="two"><button class="btn ghost" data-a="copy">Kopieren</button><button class="btn ghost" data-a="share">Teilen</button></div>
       ${state.listDishes.length ? `<div class="sec-h"><h2>Direkt hinzugefügt</h2><small>tippen zum Entfernen</small></div>
         <div class="chips">${state.listDishes.map(e => `<button class="chip" data-a="unlist" data-v="${e.id}">${entryName(e)} · ${e.portions}× ✕</button>`).join('')}</div>` : ''}
@@ -704,7 +724,7 @@ function vSheet() {
       return `<button class="scard ${isCur ? 'cur' : ''} ${s.picked === d.id ? 'picked' : ''}" data-a="swapPick" data-v="${d.id}">
         <span class="sthumb" style="--h:${d.hue}">${d.emoji}</span>
         <span class="sinfo"><b>${d.name}</b><small>⏱ ${t} Min.${ath ? ` · ${num(c.kcal)} kcal · ${num(c.prot)} g Protein` : ''}</small>${badge}</span>
-        <span class="sprice"><strong>${eur(c.cost)}</strong><small>pro Portion</small></span></button>`;
+        <span class="sprice"><strong>${ca(c.cost)}</strong><small>pro Portion</small></span></button>`;
     }).join('') || '<p class="muted">Kein Gericht passt zu diesem Filter.</p>';
     inner = `<h2>Gericht tauschen</h2><p class="muted">Aktuell: ${curD.name} · ${cur.day === ONE ? 'Einzeln' : cur.day}</p>
       <div class="chips swapchips">${chips}</div><div class="scards">${cards}</div>`;
@@ -905,6 +925,7 @@ function act(a, v) {
     case 'people': s.people = Math.min(8, Math.max(2, s.people + +v)); break;
     case 'day': toggle(s.days, v); break;
     case 'diet': if (v === 'alles') s.diet = []; else toggle(s.diet, v); break;
+    case 'store': s.store = v; break;
     case 'allergy': s.allergy = v; if (v === 'nein') s.allergens = []; break;
     case 'alg': toggle(s.allergens, v); break;
     case 'dis': toggle(s.dislikes, v); break;
