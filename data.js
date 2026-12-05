@@ -69,7 +69,7 @@ const ING = {
   // ---- Obst & Gemüse
   zwiebel:      ing('Zwiebeln', 'g', 1000, 1.25, 1.2, 40, OG),
   fruehlingszwiebel: ing('Frühlingszwiebeln', 'Stk', 1, 0.62, 1.5, 30, OG, { kw: 'zwiebel zwiebeln lauchzwiebel' }),
-  knoblauch:    ing('Knoblauch', 'Zehe', 10, 0.32, 0.3, 5, OG),
+  knoblauch:    ing('Knoblauch (Netz, ca. 4 Knollen)', 'Zehe', 40, 1.29, 0.3, 5, OG),
   cherry:       ing('Cherrytomaten', 'g', 250, 1.16, 0.9, 18, OG, { kw: 'tomate' }),
   tomate:       ing('Rispentomaten', 'g', 500, 1.57, 0.9, 18, OG, { kw: 'tomate' }),
   champ:        ing('Champignons', 'g', 400, 2.24, 4.1, 22, OG, { kw: 'pilz pilze' }),
@@ -183,7 +183,7 @@ const PRICE_S = {
   kichererbsen: 0.54, kidneybohnen: 0.84, oliven: 1.72, haferflocken: 0.85, honig: 3.00, mandeln: 2.99,
   erdnussbutter: 2.65, thunfisch: 1.82, weisswein: 3.99, salz: 0.79, pfeffer: 2.43, paprikapulver: 1.99,
   currypulver: 1.66, oel: 3.99, olivenoel: 4.63, mehl: 0.59, reismehl: 1.99, ketchup: 2.12,
-  sojasauce: 1.13, zwiebel: 1.39, fruehlingszwiebel: 0.69, knoblauch: 0.36, cherry: 1.29, tomate: 1.75,
+  sojasauce: 1.13, zwiebel: 1.39, fruehlingszwiebel: 0.69, knoblauch: 1.45, cherry: 1.29, tomate: 1.75,
   champ: 2.49, kartoffeln: 3.70, drillinge: 2.69, suessk: 3.49, zitrone: 0.59, gurke: 0.89,
   eisberg: 1.19, rotkohl: 0.69, brokkoli: 1.39, paprika: 3.00, avocado: 1.45, zucchini: 1.25,
   moehren: 1.29, sellerie: 1.59, ingwer: 0.79, koriander: 1.19, banane: 1.99, hack_gemischt: 4.49,
