@@ -175,9 +175,9 @@ input[type=range] { width: 100%; accent-color: var(--red); height: 28px; }
 .meter .mt b { font-size: 26px; font-weight: 900; color: var(--ink); letter-spacing: -.02em; }
 .bar { height: 8px; background: #DADDE2; border-radius: 4px; margin: 8px 0; overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--ink); border-radius: 4px; transition: width .3s; }
-.bar i.over { background: var(--red); }
+.bar i.over { background: var(--extra); }  /* über Budget: warmes Gelb-Orange, kein Fehler-Rot */
 .meter p { font-size: 12px; color: var(--mid); }
-.meter p.bad { color: var(--red); font-weight: 700; }
+.meter p.bad { color: var(--extra-ink); font-weight: 700; }
 .entries { display: grid; gap: 10px; }
 .entry { display: flex; gap: 12px; align-items: flex-start; border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
 .day { flex: none; width: 46px; height: 46px; border-radius: 8px; background: var(--ink); color: #fff; font-weight: 800; text-align: center; line-height: 46px; border-bottom: 3px solid var(--red); }
@@ -314,10 +314,10 @@ input[type=range] { accent-color: var(--olive2); }
 
 
 /* ===== Preise: frisches "Schnäppchen"-Grün (heller als die olivgrünen Buttons); Rot nur für Warnungen ===== */
-:root { --deal: #1FB04F; }
+:root { --deal: #1FB04F; --extra: #F2B33D; --extra-ink: #8A5A0E; }
 .price strong, .row .rp, .cta strong, .meter .mt b, .deal b { color: var(--deal); font-weight: 900; }
 .row .rp i { color: var(--soft); font-weight: 500; }
-.deal.bad b { color: var(--red); }
+.deal.bad b { color: var(--extra-ink); }
 
 /* ===== sanftere Übergänge zwischen Screens ===== */
 .screen.enter { animation: in .32s cubic-bezier(.2,.8,.2,1) both; }
@@ -484,7 +484,7 @@ body { background: #E3EADE; }
 .sprice small { font-size: 10px; color: var(--soft); }
 .sbadge { display: inline-block; margin-top: 5px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; }
 .sbadge.cheap { background: #DDF3E4; color: #17803A; }
-.sbadge.more { background: #FCE9E4; color: #B03A26; }
+.sbadge.more { background: #FDF1DC; color: var(--extra-ink); }
 .sbadge.eq { background: var(--bg); color: var(--mid); }
 .sbadge.cur { background: var(--olive); color: #fff; }
 

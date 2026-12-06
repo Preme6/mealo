@@ -647,7 +647,7 @@ function vPlan() {
     <div class="scroll"><div class="pad-s">
       <div class="meter"><div class="mt"><span>Einkauf</span><b>${ca(sh.total)}</b><span>von ${eur(b)}</span></div>
         <div class="bar"><i class="${over > 0 ? 'over' : ''}" style="width:${pct}%"></i></div>
-        <p class="${over > 0 ? 'bad' : ''}">${over > 0 ? eur(over) + ' über dem Budget' : eur(-over) + ' unter dem Budget'} · davon verbraucht ${eur(sh.used)} (Rest bleibt im Schrank)</p></div>
+        <p class="${over > 0 ? 'bad' : ''}">${over > 0 ? eur(over) + ' mehr als dein Budget' : eur(-over) + ' unter dem Budget'} · davon verbraucht ${eur(sh.used)} (Rest bleibt im Schrank)</p></div>
       <div class="entries">${body}</div>
       <div class="two"><button class="btn ghost" data-a="regen">Neu vorschlagen</button><button class="btn ghost" data-a="tab" data-v="home">+ Gericht</button></div>
       <div class="gap"></div></div></div>
