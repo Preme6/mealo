@@ -562,3 +562,4 @@ body { background: #E3EADE; }
 .srow b small { font-weight: 400; color: var(--soft); }
 
 button.ttbtn { font-family: inherit; cursor: pointer; }
+.ver { text-align: center; font-size: 11px; color: var(--soft); margin-top: 18px; }
