@@ -122,7 +122,7 @@ const ING = {
   kraeuter:     ing('Kräuter (TK)', 'g', 50, 0.91, 3, 40, KR),
   feta:         ing('Feta', 'g', 200, 2.79, 17, 260, KR, Object.assign({ kw: 'käse' }, MILCH)),
   cheddar:      ing('Cheddar-Scheiben', 'Stk', 10, 1.86, 4.5, 75, KR, Object.assign({ alt: [['veg_kaese', 20]], kw: 'käse' }, MILCH)),
-  butter:       ing('Butter', 'g', 250, 1.15, 0.7, 740, KR, Object.assign({ alt: ['olivenoel'] }, MILCH)),
+  butter:       ing('Butter', 'g', 250, 1.15, 0.7, 740, KR, Object.assign({ alt: ['olivenoel'], pantry: true }, MILCH)),
   joghurt:      ing('Naturjoghurt', 'g', 500, 0.79, 4, 60, KR, Object.assign({ alt: ['kokosjoghurt'] }, MILCH)),
   kokosjoghurt: ing('Kokosjoghurt', 'g', 400, 1.86, 1, 140, KR, { kw: 'joghurt kokos' }),
   skyr:         ing('Skyr', 'g', 450, 1.16, 11, 63, KR, Object.assign({ alt: ['kokosjoghurt'] }, MILCH)),
