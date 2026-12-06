@@ -631,7 +631,9 @@ function vDish() {
 }
 
 function vPlan() {
-  const sh = shopping(true), b = state.setup.budget, over = sh.total - b, pct = Math.min(100, sh.total / b * 100);
+  // Budget zählt alles, was gekauft wird: Wochenplan + direkt auf die Liste gesetzte Gerichte
+  const sh = shopping(), b = state.setup.budget, over = sh.total - b, pct = Math.min(100, sh.total / b * 100);
+  const extraN = state.listDishes.length;
   const rows = sortedPlan().map(e => {
     const d = dishOf(e.dishId), c = calc(d, e), res = resolve(d, e.variant), sw = swapText(res), om = omitText(res);
     return `<div class="dcard"><div class="dtop"><span class="dlab">${e.day === ONE ? 'Einzeln' : e.day}</span>
@@ -647,7 +649,7 @@ function vPlan() {
     <div class="scroll"><div class="pad-s">
       <div class="meter"><div class="mt"><span>Einkauf</span><b>${ca(sh.total)}</b><span>von ${eur(b)}</span></div>
         <div class="bar"><i class="${over > 0 ? 'over' : ''}" style="width:${pct}%"></i></div>
-        <p class="${over > 0 ? 'bad' : ''}">${over > 0 ? eur(over) + ' mehr als dein Budget' : eur(-over) + ' unter dem Budget'} · davon verbraucht ${eur(sh.used)} (Rest bleibt im Schrank)</p></div>
+        <p class="${over > 0 ? 'bad' : ''}">${over > 0 ? eur(over) + ' mehr als dein Budget' : eur(-over) + ' unter dem Budget'} · davon verbraucht ${eur(sh.used)} (Rest bleibt im Schrank)${extraN ? ` · inkl. ${extraN} ${extraN === 1 ? 'Gericht' : 'Gerichte'} direkt auf der Liste` : ''}</p></div>
       <div class="entries">${body}</div>
       <div class="two"><button class="btn ghost" data-a="regen">Neu vorschlagen</button><button class="btn ghost" data-a="tab" data-v="home">+ Gericht</button></div>
       <div class="gap"></div></div></div>
@@ -847,6 +849,8 @@ function timersClear() { state.timers = []; state.tmOpen = null; clearInterval(t
 let lastKey = '', lastSheet = '';
 function render() {
   const sc0 = document.querySelector('.scroll'), top = sc0 ? sc0.scrollTop : 0;
+  // seitliche Leisten (Trends, Chips) behalten ihre Position, z. B. nach "Auf die Liste"
+  const sideL = [...app.querySelectorAll('.trends, .chips')].map(e => e.scrollLeft);
   const views = { splash: vSplash, login: vLogin, setup: vSetup, home: vHome, dish: vDish, cook: vCook, plan: vPlan, list: vList };
   const key = state.screen + ':' + state.setup.step + ':' + state.setup.page + ':' + (state.draft && state.screen === 'dish' ? state.draft.dishId : '');
   let html = views[state.screen]();
@@ -863,7 +867,10 @@ function render() {
   app.innerHTML = html + sheet;
   toasts.forEach(t => app.appendChild(t));
   const sc = document.querySelector('.scroll');
-  if (sc && key === lastKey) sc.scrollTop = top;
+  if (sc && key === lastKey) {
+    sc.scrollTop = top;
+    app.querySelectorAll('.trends, .chips').forEach((e, i) => { if (sideL[i]) e.scrollLeft = sideL[i]; });
+  }
   lastKey = key;
   if (state.screen === 'splash') setTimeout(() => { if (state.screen === 'splash') go('login'); }, 1700);
 }
