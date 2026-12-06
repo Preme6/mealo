@@ -557,3 +557,6 @@ body { background: #E3EADE; }
 .storebar > small { display: block; color: var(--mid); font-weight: 700; margin-bottom: 6px; }
 .storebar .chips { margin: 0; }
 .pnote { font-size: 12px; line-height: 1.35; color: var(--soft); margin-top: 8px; }
+
+/* Vorrats-Check vor dem Bestellen */
+.srow b small { font-weight: 400; color: var(--soft); }

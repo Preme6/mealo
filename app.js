@@ -742,6 +742,14 @@ function vSheet() {
       inner = `<div class="done"><div class="tick">✓</div><h2>Bestellung eingegangen</h2>
         <p class="muted">Demo – es wurde nichts bestellt und nichts bezahlt.<br>Bestellnummer ${state.orderNo} · ${SLOTS[state.slot]}</p>
         <button class="btn block" data-a="orderClose">Zurück zu Mealo</button></div>`;
+    } else if (!s.pantryOk && sh.items.some(x => x.i.pantry)) {
+      // Vorrats-Check vor dem Bestellen: Salz, Öl, Butter & Co. werden fürs Rezept gebraucht, sind aber nicht im Warenkorb
+      const pan = sh.items.filter(x => x.i.pantry);
+      inner = `<h2>Hast du das zu Hause?</h2>
+        <p class="muted">Das brauchst du noch für deine Gerichte. Tippe an, was du mitbestellen willst.</p>
+        ${pan.map(x => `<button class="srow ${x.inCart ? 'on' : ''}" data-a="shop" data-v="${x.k}"><b>${x.i.n}<small> · ${fmtQty(x.q, x.i.u)}</small></b>
+          <span>${x.inCart ? '+ ' + eur(x.price) : 'hab ich'}</span></button>`).join('')}
+        <button class="btn block" data-a="pantryOk">Weiter</button>`;
     } else {
       inner = `<h2>Lieferung</h2>
         <p class="muted">Frankfurt am Main · Musterstraße 1 (Demo)</p>
@@ -1024,6 +1032,7 @@ function act(a, v) {
       else copyText(listText());
       return;
     case 'orderOpen': state.sheet = { type: 'order' }; state.orderDone = false; break;
+    case 'pantryOk': state.sheet.pantryOk = true; break;
     case 'slot': state.slot = +v; break;
     case 'orderGo': state.orderDone = true; state.orderNo = '#MEA-' + (1000 + Math.floor(Math.random() * 9000)); break;
     case 'orderClose': {
