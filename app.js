@@ -601,7 +601,7 @@ function vDish() {
         <div class="stepper-row"><span>Portionen</span><div class="stepper">
           <button data-a="portion" data-v="-1">−</button><b>${n}</b><button data-a="portion" data-v="1">+</button></div></div>
         <div class="stats"><div><span>🍽️</span><b>${n}</b><small>${n === 1 ? 'Portion' : 'Portionen'}</small></div><div><span>⏱️</span><b>${rc.prep + rc.cook} Min.</b><small>Zeit</small></div><div><span>🔥</span><b>${num(c.kcal)}</b><small>kcal</small></div><div><span>💪</span><b>${num(c.prot)} g</b><small>Protein</small></div></div>
-        ${d.tt ? `<a class="ttbtn" href="https://www.tiktok.com/search?q=${encodeURIComponent(d.tt)}" target="_blank" rel="noopener noreferrer">▶ Auf TikTok ansehen</a>` : ''}
+        ${d.tt ? `<button class="ttbtn" data-a="tiktok" data-v="${esc(d.tt)}">▶ Auf TikTok ansehen</button>` : ''}
         <button class="seehint" data-a="jump" data-v="sec-rezept">Rezept ansehen ↓</button>
         <nav class="dtabs"><button data-a="jump" data-v="sec-zutaten">Zutaten</button>${extraRows ? '<button data-a="jump" data-v="sec-extras">Extras</button>' : ''}<button data-a="jump" data-v="sec-rezept">Rezept</button></nav>
         <div class="tagbox">
@@ -1033,6 +1033,20 @@ function act(a, v) {
       return;
     case 'orderOpen': state.sheet = { type: 'order' }; state.orderDone = false; break;
     case 'pantryOk': state.sheet.pantryOk = true; break;
+    case 'tiktok': {
+      // TikTok-App direkt mit Suchwort öffnen (am iPhone getestet: Suchfeld ist gefüllt).
+      // Ohne App (z. B. am Laptop) nach 1,5 s die TikTok-Website als Ersatz.
+      const q = encodeURIComponent(v), web = 'https://www.tiktok.com/search?q=' + q;
+      let left = false; const away = () => { left = true; };
+      document.addEventListener('visibilitychange', away);
+      window.addEventListener('pagehide', away);
+      window.location.href = 'snssdk1233://search?keyword=' + q;
+      setTimeout(() => {
+        document.removeEventListener('visibilitychange', away); window.removeEventListener('pagehide', away);
+        if (!left && !document.hidden && !window.open(web, '_blank')) window.location.href = web;
+      }, 1500);
+      return;
+    }
     case 'slot': state.slot = +v; break;
     case 'orderGo': state.orderDone = true; state.orderNo = '#MEA-' + (1000 + Math.floor(Math.random() * 9000)); break;
     case 'orderClose': {

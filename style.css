@@ -560,3 +560,5 @@ body { background: #E3EADE; }
 
 /* Vorrats-Check vor dem Bestellen */
 .srow b small { font-weight: 400; color: var(--soft); }
+
+button.ttbtn { font-family: inherit; cursor: pointer; }
