@@ -563,3 +563,16 @@ body { background: #E3EADE; }
 
 button.ttbtn { font-family: inherit; cursor: pointer; }
 .ver { text-align: center; font-size: 11px; color: var(--soft); margin-top: 18px; }
+
+/* v26: Selber einkaufen (Checkliste) & Bestellung an Markt */
+.seg.mode { margin: 4px 0 14px; }
+.row .tick { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; text-align: left; }
+.row.done .rt b { text-decoration: line-through; color: var(--mid); }
+.row .rewe { flex: none; font-size: 12px; font-weight: 700; color: var(--mid); border: 1px solid var(--line); border-radius: 6px; padding: 4px 7px; text-decoration: none; }
+.row .rx { flex: none; color: var(--mid); font-size: 15px; padding: 4px 8px; }
+.search.own { margin-top: 10px; }
+.foot.stack2 { display: grid; gap: 8px; }
+.foot.stack2 .btn.ghost { padding: 10px; }
+.sheet .fld { margin-bottom: 10px; }
+.sheet .fld input { padding: 11px; }
+.warn { background: #FFF1EE; color: #A2311F; border-radius: 8px; padding: 10px 12px; font-size: 13px; margin: 8px 0 12px; }

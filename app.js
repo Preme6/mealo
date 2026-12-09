@@ -54,6 +54,7 @@ const state = {
     goals: [],
     tools: ['herd', 'backofen', 'airfryer', 'mikrowelle', 'mixer', 'wasserkocher']
   },
+  mode: 'liefern',      // 'selbst' = Checkliste zum Selber-Einkaufen, 'liefern' = Warenkorb + Bestellung (gespeichert in localStorage)
   filter: 'alle',
   cuisine: 'alle',      // Filter "Küche" auf der Startseite (zeigt Gerichte aus allen Profilen)
   pantry: false,        // "Vorrat mitrechnen" (Salz, Öl ...) im Portionspreis
@@ -78,7 +79,7 @@ const ca = n => 'ca. ' + eur(n);   // Richtpreis-Anzeige
 // Bewusst ein normaler Link ohne Weiterleitung – sonst springt Safari während der Abfrage "In TikTok öffnen?" zur Website.
 const IS_PHONE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 const ttLink = q => IS_PHONE ? 'snssdk1233://search?keyword=' + encodeURIComponent(q) : 'https://www.tiktok.com/search?q=' + encodeURIComponent(q);
-const APP_VERSION = 25;   // bei jedem Update zusammen mit ?v= in index.html erhöhen
+const APP_VERSION = 26;   // bei jedem Update zusammen mit ?v= in index.html erhöhen
 const num = n => Math.round(n).toLocaleString('de-DE');
 const dishOf = id => DISHES.find(d => d.id === id);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -269,6 +270,19 @@ const deliveryFee = total => total >= 60 || total === 0 ? 0 : 4.9;
 
 function listText() {
   const sh = shopping();
+  if (state.mode === 'selbst') {
+    const tk = ticked(), out = ['Mealo Einkaufsliste', ''];
+    CATS.concat(['Vorrat']).forEach(c => {
+      const rows = sh.items.filter(x => c === 'Vorrat' ? x.i.pantry : !x.i.pantry && x.i.cat === c);
+      if (!rows.length) return;
+      out.push(c.toUpperCase());
+      rows.forEach(x => out.push((tk[x.k] ? '[x] ' : '[ ] ') + x.i.n + ': ' + fmtQty(x.q, x.i.u) + (x.i.pantry ? ' (Vorrat prüfen)' : '')));
+      out.push('');
+    });
+    const own = ownItems();
+    if (own.length) { out.push('EIGENE ARTIKEL'); own.forEach(o => out.push((o.done ? '[x] ' : '[ ] ') + o.t)); }
+    return out.join('\n').trim();
+  }
   const out = ['Mealo Einkaufsliste', ''];
   CATS.forEach(c => {
     const rows = sh.items.filter(x => !x.i.pantry && x.i.cat === c && x.inCart);
@@ -312,7 +326,8 @@ function previewPlan() {
   state.plan = keep; state.nextId = id;
   return { plan, total };
 }
-const STEP_COUNT = 3, REQ = ['who', 'budget', 'allergy', 'done', 'more'];
+const STEP_COUNT = 4, REQ = ['who', 'budget', 'allergy', 'mode', 'done', 'more'];
+const DONE = REQ.indexOf('done'), MORE = REQ.indexOf('more');
 function setupSummary() {
   const s = state.setup;
   return {
@@ -321,9 +336,13 @@ function setupSummary() {
     goals: s.goals.length ? s.goals.map(g => GOAL_LABEL[g].replace(' (unter 20 Min)', '')).join(', ') : 'Nichts gewählt',
     tools: s.tools.length === Object.keys(TOOLS).length ? 'Alles vorhanden' : (s.tools.map(t => TOOLS[t]).join(', ') || 'Nichts gewählt'),
     days: s.days.length === 7 ? 'Alle 7 Tage' : (s.days.join(', ') || 'Kein Tag'),
-    store: storeName()
+    store: storeName(),
+    mode: state.mode === 'selbst' ? 'Selber einkaufen (Checkliste)' : 'Liefern lassen',
+    market: market().phone || market().email ? market().name : 'Noch nicht eingerichtet'
   };
 }
+// Eingabefeld; Änderungen landen über data-f im input-Listener direkt in localStorage (ohne Neu-Rendern)
+const fld = (f, label, val, ph, type) => `<label class="fld">${label}<input data-f="${f}" type="${type || 'text'}" value="${esc(val || '')}" placeholder="${ph || ''}" autocomplete="off"></label>`;
 function vSetup() {
   const s = state.setup, page = s.page || REQ[s.step];
   const opt = (a, v, on, t, sub) => `<button class="opt ${on ? 'on' : ''}" data-a="${a}" data-v="${v}"><b>${t}</b>${sub ? `<span>${sub}</span>` : ''}</button>`;
@@ -351,6 +370,12 @@ function vSetup() {
       body += '<div class="chips">' + Object.keys(ALLERGENS).map(a => chip('alg', a, s.allergens.includes(a), ALLERGENS[a])).join('') + '</div>'
         + '<p class="hint">Prototyp: Allergen-Angaben sind Schätzwerte, nicht medizinisch verlässlich. Prüfe immer die Packung.</p>';
     }
+  } else if (page === 'mode') {
+    q = 'Wie willst du einkaufen?';
+    body = opt('mode', 'selbst', state.mode === 'selbst', '🛒 Selber einkaufen', 'Du bekommst eine Checkliste für den Laden – abhaken, eigene Artikel dazuschreiben')
+      + opt('mode', 'liefern', state.mode === 'liefern', '🚚 Liefern lassen', 'Mealo stellt den Warenkorb zusammen und schickt die Bestellung an deinen Markt')
+      + '<p class="hint">Kannst du jederzeit unter „Angaben“ oder oben in der Liste ändern.</p>';
+    if (s.page) { back = 'closePage'; foot = `<div class="foot"><button class="btn block" data-a="closePage">Fertig</button></div>`; }
   } else if (page === 'done') {
     const pv = previewPlan(), top3 = pv.plan;
     const whoTxt = { single: 'Nur ich', familie: 'Familie · ' + s.people + ' Personen', athlet: 'Ich trainiere' }[s.who];
@@ -379,12 +404,20 @@ function vSetup() {
     const m = setupSummary();
     q = 'Mehr anpassen';
     const row = (p, t) => `<button class="opt link-row" data-a="openPage" data-v="${p}"><b>${t}</b><span>${m[p]}</span></button>`;
-    body = row('store', 'Wo kaufst du ein?') + row('diet', 'Ernährung') + row('dis', 'Was magst du nicht') + row('goals', 'Worauf achtest du') + row('tools', 'Küche') + row('days', 'Tage')
+    body = row('mode', 'Wie kaufst du ein?') + row('market', 'Markt für Bestellungen') + row('store', 'Wo kaufst du ein?') + row('diet', 'Ernährung') + row('dis', 'Was magst du nicht') + row('goals', 'Worauf achtest du') + row('tools', 'Küche') + row('days', 'Tage')
       + `<button class="link" data-a="basics">Für wen, Budget oder Allergien ändern</button><p class="ver">Mealo Version ${APP_VERSION}</p>`;
     foot = `<div class="foot"><button class="btn block" data-a="build">${state.plan.length ? 'Plan neu erstellen' : 'Plan anzeigen'}</button></div>`;
   } else {
     back = 'closePage';
-    if (page === 'store') {
+    if (page === 'market') {
+      const m = market(), n = orderCount(m.name);
+      q = 'Markt für Bestellungen';
+      body = '<p class="lead">An diesen Markt schickt Mealo deine Bestellung (per WhatsApp oder Mail). Die Daten bleiben nur auf diesem Gerät.</p>'
+        + fld('mname', 'Name des Markts', m.name, 'z. B. REWE Musterstraße', 'text')
+        + fld('mphone', 'WhatsApp-Nummer', m.phone, 'z. B. 0151 23456789', 'tel')
+        + fld('mmail', 'E-Mail (optional)', m.email, 'bestellung@markt.de', 'email')
+        + `<p class="hint">Bisher über Mealo gesendet: <b>${n}</b> ${n === 1 ? 'Bestellung' : 'Bestellungen'} an diesen Markt.</p>`;
+    } else if (page === 'store') {
       q = 'Wo kaufst du meistens ein?';
       body = '<div class="chips big">' + STORES.map(([k, t]) => chip('store', k, s.store === k, t)).join('') + '</div>'
         + `<p class="hint">${PRICE_NOTE}</p>`;
@@ -415,7 +448,7 @@ function vSetup() {
     }
     foot = `<div class="foot"><button class="btn block" data-a="closePage" ${ok ? '' : 'disabled'}>Fertig</button></div>`;
   }
-  if (REQ.indexOf(page) >= 0 && REQ.indexOf(page) < STEP_COUNT) {
+  if (!s.page && REQ.indexOf(page) >= 0 && REQ.indexOf(page) < STEP_COUNT) {
     const st = s.step;
     mid = '<div class="prog">' + Array.from({ length: STEP_COUNT }, (_, i) => `<i class="${i <= st ? 'on' : ''}"></i>`).join('') + '</div>';
     kicker = `<p class="step-n">Schritt ${st + 1} von ${STEP_COUNT}</p>`;
@@ -666,7 +699,38 @@ function vPlan() {
     <div class="foot tight"><button class="btn block" data-a="tab" data-v="list" ${state.plan.length ? '' : 'disabled'}>Zur Einkaufsliste</button></div>${tabbar('plan')}</div>`;
 }
 
+const modeSeg = () => `<div class="seg mode"><button class="${state.mode === 'selbst' ? 'on' : ''}" data-a="mode" data-v="selbst">🛒 Selber einkaufen</button><button class="${state.mode === 'liefern' ? 'on' : ''}" data-a="mode" data-v="liefern">🚚 Liefern lassen</button></div>`;
+
+// Selber einkaufen: Checkliste nach Bereichen, ohne Preise und ohne Bestellen
+function vCheck() {
+  const sh = shopping(), tk = ticked(), own = ownItems();
+  const row = x => `<div class="row ${tk[x.k] ? 'done' : ''}"><button class="tick" data-a="tick" data-v="${x.k}">
+      <span class="chk ${tk[x.k] ? 'on' : ''}"></span>
+      <span class="rt"><b>${x.i.n}</b><em>${fmtQty(x.q, x.i.u)}${x.i.pantry ? ' · hast du vielleicht schon' : ` · ${x.packs} × ${fmtQty(x.i.pack, x.i.u)}`}</em></span></button>
+      <a class="rewe" href="${reweLink(x.i.n)}" target="_blank" rel="noopener noreferrer" aria-label="Bei REWE suchen">REWE ↗</a></div>`;
+  let html = '';
+  CATS.forEach(c => {
+    const rows = sh.items.filter(x => !x.i.pantry && x.i.cat === c);
+    if (rows.length) html += `<div class="sec-h"><h2>${c}</h2></div><div class="rows">${rows.map(row).join('')}</div>`;
+  });
+  const pan = sh.items.filter(x => x.i.pantry);
+  if (pan.length) html += `<div class="sec-h"><h2>Vorrat</h2><small>kurz zu Hause prüfen</small></div><div class="rows">${pan.map(row).join('')}</div>`;
+  html += `<div class="sec-h"><h2>Eigene Artikel</h2></div><div class="rows">${own.map(o => `<div class="row ${o.done ? 'done' : ''}">
+      <button class="tick" data-a="ownTick" data-v="${o.id}"><span class="chk ${o.done ? 'on' : ''}"></span><span class="rt"><b>${esc(o.t)}</b></span></button>
+      <button class="rx" data-a="ownDel" data-v="${o.id}" aria-label="Entfernen">✕</button></div>`).join('')}</div>
+    <div class="search own"><input id="ownin" type="text" placeholder="z. B. Spülmittel, Brot, Äpfel" autocomplete="off"><button class="btn small" data-a="ownAdd">+</button></div>`;
+  const all = sh.items.length + own.length, done = sh.items.filter(x => tk[x.k]).length + own.filter(o => o.done).length;
+  return `<div class="screen enter"><header class="hdr"><span class="hdr-title big">Einkaufsliste</span></header>
+    <div class="scroll"><div class="pad-s">${modeSeg()}
+      ${sh.items.length ? `<div class="meter"><div class="mt"><span>Abgehakt</span><b>${done} von ${all}</b><span></span></div>
+        <div class="bar"><i style="width:${all ? done / all * 100 : 0}%"></i></div></div>` : '<p class="muted">Noch keine Gerichte geplant. Eigene Artikel kannst du trotzdem notieren.</p>'}
+      <div class="two"><button class="btn ghost" data-a="copy">Kopieren</button><button class="btn ghost" data-a="share">Teilen</button></div>
+      ${html}<div class="gap"></div></div></div>
+    <div class="foot tight"><button class="btn ghost block" data-a="tickReset" ${done ? '' : 'disabled'}>Haken zurücksetzen</button></div>${tabbar('list')}</div>`;
+}
+
 function vList() {
+  if (state.mode === 'selbst') return vCheck();
   const sh = shopping(), fee = deliveryFee(sh.total);
   const itemRow = x => `<button class="row ${x.inCart ? '' : 'off'}" data-a="shop" data-v="${x.k}">
       <span class="chk ${x.inCart ? 'on' : ''}"></span>
@@ -681,7 +745,7 @@ function vList() {
   if (pan.length) html += `<div class="sec-h"><h2>Vorrat</h2><small>hast du wahrscheinlich – nur ankreuzen, wenn nicht</small></div><div class="rows">${pan.map(itemRow).join('')}</div>`;
   const empty = !sh.items.length;
   return `<div class="screen enter"><header class="hdr"><span class="hdr-title big">Liste</span></header>
-    <div class="scroll"><div class="pad-s">
+    <div class="scroll"><div class="pad-s">${modeSeg()}
       ${empty ? '<div class="emptybox"><p>Deine Liste ist leer. Tippe bei einem Gericht auf „Auf die Liste“ oder plane die Woche.</p><button class="btn" data-a="tab" data-v="home">Gerichte ansehen</button></div>' : `
       <div class="sum"><div><small>Warenkorb</small><b>${ca(sh.total)}</b></div><div><small>davon verbraucht</small><b>${eur(sh.used)}</b></div><div><small>${sh.count} Artikel</small><b>${fee ? '+ ' + eur(fee) : 'Lieferung frei'}</b></div></div>
       <div class="storebar"><small>Preise wie bei</small><div class="chips">${STORES.map(([k, t]) => `<button class="chip ${state.setup.store === k ? 'on' : ''}" data-a="store" data-v="${k}">${t}</button>`).join('')}</div>
@@ -690,12 +754,47 @@ function vList() {
       ${state.listDishes.length ? `<div class="sec-h"><h2>Direkt hinzugefügt</h2><small>tippen zum Entfernen</small></div>
         <div class="chips">${state.listDishes.map(e => `<button class="chip" data-a="unlist" data-v="${e.id}">${entryName(e)} · ${e.portions}× ✕</button>`).join('')}</div>` : ''}
       ${html}`}<div class="gap"></div></div></div>
-    <div class="foot tight"><button class="btn block" data-a="orderOpen" ${empty ? 'disabled' : ''}>Bestellen · ${eur(sh.total + fee)}</button></div>${tabbar('list')}</div>`;
+    <div class="foot tight stack2"><button class="btn block" data-a="sendOpen" ${empty ? 'disabled' : ''}>Bestellung an Markt senden</button>
+      <button class="btn ghost block" data-a="orderOpen" ${empty ? 'disabled' : ''}>Demo-Bestellung · ${eur(sh.total + fee)}</button></div>${tabbar('list')}</div>`;
 }
 
 // ---------------------------------------------------------------- Bewertungen (nur Test: localStorage)
 const lsGet = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) || def; } catch (e) { return def; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+
+// ---------------------------------------------------------------- Selber einkaufen & Bestellung an Markt (nur auf diesem Gerät gespeichert)
+// Bewusst KEINE Telefonnummer im Code: Repo und Seite sind öffentlich. Die Nummer trägt der Nutzer in den Angaben ein.
+state.mode = lsGet('mealo_mode', 'liefern');
+const market = () => Object.assign({ name: 'Test-Markt', phone: '', email: '' }, lsGet('mealo_market', {}));
+const orderCount = name => lsGet('mealo_orders', {})[name] || 0;
+const ticked = () => lsGet('mealo_ticked', {});            // abgehakte Zutaten (Schlüssel aus ING)
+const ownItems = () => lsGet('mealo_own', []);             // eigene Artikel: {id, t, done}
+const form = () => lsGet('mealo_form', {});                // Name, Adresse, Wunschzeit, Code für die Bestellung
+const reweLink = name => 'https://shop.rewe.de/productList?search=' + encodeURIComponent(name.replace(/ \(.*?\)/, ''));
+// Telefonnummer für wa.me: nur Ziffern, deutsche 0 am Anfang → 49
+function waNumber(p) {
+  let d = String(p || '').replace(/[^\d+]/g, '');
+  if (d.startsWith('+')) d = d.slice(1); else if (d.startsWith('00')) d = d.slice(2); else if (d.startsWith('0')) d = '49' + d.slice(1);
+  return d.replace(/\D/g, '');
+}
+// Text der Bestellung an den Markt (Mengen in Packungen, Preise nur als Richtwert)
+function orderText() {
+  const sh = shopping(), f = form(), out = ['Neue Bestellung über Mealo', ''];
+  out.push('Name: ' + (f.name || '').trim());
+  out.push('Adresse: ' + (f.addr || '').trim());
+  out.push('Wunschzeit: ' + (f.time || '').trim());
+  if ((f.code || '').trim()) out.push('Influencer-Code: ' + f.code.trim());
+  out.push('');
+  CATS.concat(['Vorrat']).forEach(c => {
+    const rows = sh.items.filter(x => x.inCart && (c === 'Vorrat' ? x.i.pantry : !x.i.pantry && x.i.cat === c));
+    if (!rows.length) return;
+    out.push(c.toUpperCase());
+    rows.forEach(x => out.push('- ' + x.packs + ' × ' + x.i.n + ' (' + fmtQty(x.i.pack, x.i.u) + ')'));
+    out.push('');
+  });
+  out.push(sh.count + ' Artikel · Richtwert ' + ca(sh.total));
+  return out.join('\n');
+}
 const reviewsOf = id => lsGet('mealo_reviews', {})[id] || [];
 const askedRecently = id => Date.now() - (lsGet('mealo_asked', {})[id] || 0) < 864e5;   // 1 Tag
 function askReview(id) {
@@ -746,6 +845,18 @@ function vSheet() {
       <div class="starrow">${[1, 2, 3, 4, 5].map(n => `<button class="star ${n <= s.stars ? 'on' : ''}" data-a="star" data-v="${n}" aria-label="${n} Sterne">★</button>`).join('')}</div>
       <textarea id="rvc" rows="3" maxlength="200" placeholder="Kommentar (optional)">${esc(s.text)}</textarea>
       <div class="two"><button class="btn ghost" data-a="rvLater">Später</button><button class="btn" data-a="rvSend" ${s.stars ? '' : 'disabled'}>Senden</button></div></div>`;
+  } else if (s.type === 'send') {
+    const m = market(), f = form(), sh = shopping(), n = orderCount(m.name), ready = !!(waNumber(m.phone) || m.email);
+    inner = `<h2>Bestellung an Markt senden</h2>
+      <p class="muted">Mealo schickt deine Liste (${sh.count} Artikel, ${ca(sh.total)}) an den Markt. Der Markt bestätigt dir Preis und Lieferung selbst.</p>
+      <button class="srow on" data-a="marketEdit"><b>${esc(m.name)}<small>${ready ? ' · ' + esc(m.phone || m.email) : ''}</small></b><span>ändern</span></button>
+      ${ready ? '' : '<p class="warn">Für diesen Markt ist noch keine WhatsApp-Nummer oder E-Mail eingetragen. Tippe oben auf „ändern“.</p>'}
+      ${fld('name', 'Dein Name', f.name, 'Vor- und Nachname')}
+      ${fld('addr', 'Lieferadresse', f.addr, 'Straße, Hausnummer, PLZ, Ort')}
+      ${fld('time', 'Wunschzeit', f.time, 'z. B. Morgen 18–20 Uhr')}
+      ${fld('code', 'Influencer-Code (optional)', f.code, 'z. B. ANNA5')}
+      <div class="two"><button class="btn" data-a="sendWa" ${waNumber(m.phone) ? '' : 'disabled'}>Per WhatsApp</button><button class="btn ghost" data-a="sendMail" ${m.email ? '' : 'disabled'}>Per Mail</button></div>
+      <p class="hint">Bisher über Mealo gesendet: ${n} ${n === 1 ? 'Bestellung' : 'Bestellungen'} an ${esc(m.name)} (nur auf diesem Gerät gezählt).</p>`;
   } else if (s.type === 'order') {
     const sh = shopping(), fee = deliveryFee(sh.total);
     if (state.orderDone) {
@@ -951,6 +1062,7 @@ function act(a, v) {
     case 'day': toggle(s.days, v); break;
     case 'diet': if (v === 'alles') s.diet = []; else toggle(s.diet, v); break;
     case 'store': s.store = v; break;
+    case 'mode': state.mode = v; lsSet('mealo_mode', v); break;
     case 'allergy': s.allergy = v; if (v === 'nein') s.allergens = []; break;
     case 'alg': toggle(s.allergens, v); break;
     case 'dis': toggle(s.dislikes, v); break;
@@ -960,17 +1072,19 @@ function act(a, v) {
     case 'tool': toggle(s.tools, v); break;
     case 'prev':
       state.anim = true; state.back = true;
-      if (s.page) { s.page = null; s.step = 4; break; }
+      if (s.page) { s.page = null; s.step = MORE; break; }
       if (s.step === 0) { go(state.plan.length ? 'home' : 'login'); return; }
-      if (s.step === 4) { if (state.plan.length) { go('home'); return; } s.step = 3; break; }
+      if (s.step === MORE) { if (state.plan.length) { go('home'); return; } s.step = DONE; break; }
       s.step--; break;
     case 'next': s.step++; state.anim = true; break;                         // 0 -> 1 -> 2 -> 3 ("Fertig!")
-    case 'more': s.step = 4; s.page = null; state.anim = true; break;
+    case 'more': s.step = MORE; s.page = null; state.anim = true; break;
     case 'openPage': s.page = v; state.anim = true; break;
-    case 'closePage': s.page = null; s.step = 4; state.anim = true; break;
+    case 'closePage':
+      if (state.returnTo) { const r = state.returnTo; state.returnTo = null; s.page = null; go(r); state.sheet = { type: 'send' }; render(); return; }
+      s.page = null; s.step = MORE; state.anim = true; break;
     case 'basics': s.step = 0; s.page = null; state.anim = true; break;
     case 'build': s.step = 0; s.page = null; buildPlan(false); state.filter = 'alle'; state.cuisine = 'alle'; go('home'); return;
-    case 'editSetup': s.step = 4; s.page = null; go('setup'); return;
+    case 'editSetup': s.step = MORE; s.page = null; go('setup'); return;
 
     // --- Home
     case 'filter': state.filter = v; break;
@@ -1042,6 +1156,27 @@ function act(a, v) {
       if (navigator.share) navigator.share({ title: 'Mealo Einkaufsliste', text: listText() }).catch(() => {});
       else copyText(listText());
       return;
+    case 'tick': { const t = ticked(); t[v] = !t[v]; lsSet('mealo_ticked', t); break; }
+    case 'tickReset': lsSet('mealo_ticked', {}); lsSet('mealo_own', ownItems().map(o => Object.assign(o, { done: false }))); toast('Haken zurückgesetzt'); break;
+    case 'ownAdd': {
+      const el = document.getElementById('ownin'), t = ((el || {}).value || '').trim();
+      if (!t) return;
+      lsSet('mealo_own', ownItems().concat({ id: Date.now(), t: t.slice(0, 60), done: false })); render();
+      const e2 = document.getElementById('ownin'); if (e2) e2.focus(); return;
+    }
+    case 'ownTick': lsSet('mealo_own', ownItems().map(o => o.id === +v ? Object.assign(o, { done: !o.done }) : o)); break;
+    case 'ownDel': lsSet('mealo_own', ownItems().filter(o => o.id !== +v)); break;
+    case 'sendOpen': state.sheet = { type: 'send' }; break;
+    case 'marketEdit': state.returnTo = 'list'; s.step = MORE; s.page = 'market'; go('setup'); return;
+    case 'sendWa': case 'sendMail': {
+      const f = form(), m = market();
+      if (!(f.name || '').trim() || !(f.addr || '').trim()) { toast('Bitte Name und Adresse eintragen'); return; }
+      const text = orderText();
+      if (a === 'sendWa') window.open('https://wa.me/' + waNumber(m.phone) + '?text=' + encodeURIComponent(text), '_blank');
+      else location.href = 'mailto:' + encodeURIComponent(m.email).replace('%40', '@') + '?subject=' + encodeURIComponent('Bestellung über Mealo – ' + f.name.trim()) + '&body=' + encodeURIComponent(text);
+      const c = lsGet('mealo_orders', {}); c[m.name] = (c[m.name] || 0) + 1; lsSet('mealo_orders', c);
+      state.sheet = null; render(); toast('Bestellung an ' + m.name + ' übergeben'); return;
+    }
     case 'orderOpen': state.sheet = { type: 'order' }; state.orderDone = false; break;
     case 'pantryOk': state.sheet.pantryOk = true; break;
     case 'slot': state.slot = +v; break;
@@ -1066,6 +1201,11 @@ app.addEventListener('input', e => {
     state.setup.budget = +e.target.value;
     document.getElementById('bval').textContent = num(state.setup.budget);
     document.getElementById('bhint').textContent = '≈ ' + eur(state.setup.budget / 7) + ' pro Tag';
+  } else if (e.target.dataset && e.target.dataset.f) {
+    const k = e.target.dataset.f, val = e.target.value;
+    if (k[0] === 'm' && ['mname', 'mphone', 'mmail'].includes(k)) {
+      const m = lsGet('mealo_market', {}); m[{ mname: 'name', mphone: 'phone', mmail: 'email' }[k]] = k === 'mname' ? (val.trim() || 'Test-Markt') : val.trim(); lsSet('mealo_market', m);
+    } else { const f = form(); f[k] = val; lsSet('mealo_form', f); }
   } else if (e.target.id === 'rvc') {
     state.sheet.text = e.target.value;
   } else if (e.target.id === 'dsearch') {
@@ -1075,6 +1215,7 @@ app.addEventListener('input', e => {
 });
 app.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'dsearch') { e.preventDefault(); addDislike(e.target.value); }
+  if (e.key === 'Enter' && e.target.id === 'ownin') { e.preventDefault(); act('ownAdd'); }
 });
 
 // Test-Abkürzung: index.html#demo springt direkt in die App (Familie, Mo–Fr)
