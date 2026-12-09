@@ -55,6 +55,7 @@ const state = {
     tools: ['herd', 'backofen', 'airfryer', 'mikrowelle', 'mixer', 'wasserkocher']
   },
   filter: 'alle',
+  cuisine: 'alle',      // Filter "Küche" auf der Startseite (zeigt Gerichte aus allen Profilen)
   pantry: false,        // "Vorrat mitrechnen" (Salz, Öl ...) im Portionspreis
   listDishes: [],       // direkt "Auf die Liste" gesetzte Gerichte (gleiches Format wie Plan-Einträge)
   plan: [],             // Einträge: {id, day, dishId, variant, portions, off:[], on:[]}
@@ -77,7 +78,7 @@ const ca = n => 'ca. ' + eur(n);   // Richtpreis-Anzeige
 // Bewusst ein normaler Link ohne Weiterleitung – sonst springt Safari während der Abfrage "In TikTok öffnen?" zur Website.
 const IS_PHONE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 const ttLink = q => IS_PHONE ? 'snssdk1233://search?keyword=' + encodeURIComponent(q) : 'https://www.tiktok.com/search?q=' + encodeURIComponent(q);
-const APP_VERSION = 24;   // bei jedem Update zusammen mit ?v= in index.html erhöhen
+const APP_VERSION = 25;   // bei jedem Update zusammen mit ?v= in index.html erhöhen
 const num = n => Math.round(n).toLocaleString('de-DE');
 const dishOf = id => DISHES.find(d => d.id === id);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -435,8 +436,8 @@ const swapText = res => res.swaps.map(([a, b]) => ING[a].n + ' → ' + ING[b].n)
 const omitText = res => res.omitted.map(k => ING[k].n);
 
 function vHome() {
-  const g = who(), f = state.filter;
-  const all = DISHES.filter(d => d.group === g), ok = all.filter(avail);
+  const g = who(), f = state.filter, cu = state.cuisine;
+  const all = cu === 'alle' ? DISHES.filter(d => d.group === g) : DISHES.filter(d => d.cuisine === cu), ok = all.filter(avail);
   const rows = ok.map(d => { const cfg = defaultConfig(d); return { d, cfg, res: resolve(d, cfg.variant), i: info(d, cfg) }; });
   const list = rows.filter(x => {
     if (f === 'alle') return true;
@@ -448,6 +449,8 @@ function vHome() {
   });
   const chips = [['alle', 'Alle'], ['pasta', 'Pasta'], ['reis', 'Reis'], ['fleisch', 'Fleisch'], ['veggie', 'Veggie'], ['fisch', 'Fisch'], ['schnell', 'Schnell']]
     .map(([k, t]) => `<button class="chip ${f === k ? 'on' : ''}" data-a="filter" data-v="${k}">${t}</button>`).join('');
+  const cchips = [['alle', 'Alle Küchen']].concat(CUISINES)
+    .map(([k, t]) => `<button class="chip ${cu === k ? 'on' : ''}" data-a="cuisine" data-v="${k}">${t}</button>`).join('');
   const seg = Object.keys(GROUP_LABEL).map(k => `<button class="${g === k ? 'on' : ''}" data-a="profile" data-v="${k}">${GROUP_LABEL[k]}</button>`).join('');
   const card = ({ d, res, i }) => {
     const c = i.c, sw = swapText(res), om = omitText(res), hit = i.goals.filter(x => state.setup.goals.includes(x));
@@ -456,7 +459,7 @@ function vHome() {
         <button class="plus" data-a="quickAdd" data-v="${d.id}" aria-label="Zum Wochenplan hinzufügen">+</button></div>
       <div class="cbody"><div class="cl"><h3>${d.name}</h3><p>${d.sub}</p>
         <div class="rlabel">📖 Rezept · ${minTime(d)} Min. · ${(() => { const r = RECIPES[d.id]; return r.diff || Object.values(r.variants || {}).map(x => x.diff).sort()[0] || 'Leicht'; })()}</div>
-        <div class="meta"><span>${minTime(d)} Min.</span>${g === 'athlet' ? `<span class="strong">${num(c.prot)} g Protein</span><span>${num(c.kcal)} kcal</span>` : ''}
+        <div class="meta"><span>${minTime(d)} Min.</span>${d.cuisine ? `<span>${CUISINE_LABEL[d.cuisine]}</span>` : ''}${g === 'athlet' ? `<span class="strong">${num(c.prot)} g Protein</span><span>${num(c.kcal)} kcal</span>` : ''}
           ${hit.map(x => `<span class="goal">✓ ${GOAL_LABEL[x].replace(' (unter 20 Min)', '')}</span>`).join('')}</div>
         ${sw.length ? `<div class="notes">${sw.map(t => `<span class="note swap">⇄ ${t}</span>`).join('')}</div>` : ''}
         ${om.length ? `<div class="notes"><span class="note">ohne ${om.join(', ')}</span></div>` : ''}</div>
@@ -465,7 +468,7 @@ function vHome() {
     </article>`;
   };
   const cards = list.map(card).join('');
-  const trends = DISHES.filter(d => d.group === 'trend' && avail(d))
+  const trends = cu !== 'alle' ? '' : DISHES.filter(d => d.group === 'trend' && avail(d))
     .map(d => { const cfg = defaultConfig(d); return card({ d, cfg, res: resolve(d, cfg.variant), i: info(d, cfg) }); }).join('');
   const hidden = all.length - ok.length;
   const none = !ok.length
@@ -476,12 +479,14 @@ function vHome() {
       <div class="seg">${seg}</div>
       ${trends ? `<div class="sec-h"><h2>🔥 Trends</h2><small>seitlich wischen</small></div><div class="trends">${trends}</div><div class="sec-h"><h2>Gerichte</h2></div>` : ''}
       <div class="chips scroll-x">${chips}</div>
+      <div class="sec-h"><h2>Küche</h2>${cu !== 'alle' ? '<small>Gerichte aus allen Profilen</small>' : ''}</div>
+      <div class="chips scroll-x">${cchips}</div>
       <div class="cards">${cards}</div>${none}
       ${hidden > 0 && ok.length ? `<p class="hiddennote">${hidden} ${hidden === 1 ? 'Gericht ist' : 'Gerichte sind'} ausgeblendet (Allergie, Ernährung oder Küche).</p>` : ''}</div></div>${tabbar('home')}</div>`;
 }
 
 // Menge für den Fließtext: "200 g Reis", "2 Eier", "1 Zehe Knoblauch"
-const ONE_NAME = { 'Eier': 'Ei', 'Tortilla-Wraps': 'Tortilla-Wrap', 'Cheddar-Scheiben': 'Scheibe Cheddar', 'Frühlingszwiebeln': 'Frühlingszwiebel', 'Burger-Brötchen': 'Burger-Brötchen' };
+const ONE_NAME = { 'Eier': 'Ei', 'Tortilla-Wraps': 'Tortilla-Wrap', 'Cheddar-Scheiben': 'Scheibe Cheddar', 'Frühlingszwiebeln': 'Frühlingszwiebel', 'Burger-Brötchen': 'Burger-Brötchen', 'Kochbananen': 'Kochbanane' };
 function inText(q, u, name) {
   const amt = fmtQty(q, u);
   if (u !== 'Stk') return amt + ' ' + name;
@@ -600,7 +605,7 @@ function vDish() {
     <div class="scroll"><div class="hero">${photo(d)}<span class="pricebadge"><b>${ca(c.cost)}</b> / Portion</span></div>
       <div class="pad-s">
         <h1 class="dish-h">${d.name}${v ? ' <span>' + v.name + '</span>' : ''}</h1>
-        <div class="tagchips"><span class="tchip ${inf.diet.toLowerCase()}">${inf.diet}</span><span class="tchip">${editing ? 'Plan: ' + state.plan.find(e => e.id === state.editing).day : GROUP_LABEL[d.group] || 'Trend'}</span><span class="tchip">${rc.diff}</span>${inf.goals.map(g => `<span class="tchip goal">${GOAL_LABEL[g].replace(' (unter 20 Min)', '')}</span>`).join('')}</div>
+        <div class="tagchips"><span class="tchip ${inf.diet.toLowerCase()}">${inf.diet}</span><span class="tchip">${editing ? 'Plan: ' + state.plan.find(e => e.id === state.editing).day : GROUP_LABEL[d.group] || 'Trend'}</span><span class="tchip">${rc.diff}</span>${d.cuisine ? `<span class="tchip">${CUISINE_LABEL[d.cuisine]}</span>` : ''}${inf.goals.map(g => `<span class="tchip goal">${GOAL_LABEL[g].replace(' (unter 20 Min)', '')}</span>`).join('')}</div>
         ${adapted}
         ${variants}
         <div class="stepper-row"><span>Portionen</span><div class="stepper">
@@ -964,12 +969,13 @@ function act(a, v) {
     case 'openPage': s.page = v; state.anim = true; break;
     case 'closePage': s.page = null; s.step = 4; state.anim = true; break;
     case 'basics': s.step = 0; s.page = null; state.anim = true; break;
-    case 'build': s.step = 0; s.page = null; buildPlan(false); state.filter = 'alle'; go('home'); return;
+    case 'build': s.step = 0; s.page = null; buildPlan(false); state.filter = 'alle'; state.cuisine = 'alle'; go('home'); return;
     case 'editSetup': s.step = 4; s.page = null; go('setup'); return;
 
     // --- Home
     case 'filter': state.filter = v; break;
-    case 'profile': s.who = v; state.filter = 'alle'; break;
+    case 'cuisine': state.cuisine = v; break;
+    case 'profile': s.who = v; state.filter = 'alle'; state.cuisine = 'alle'; break;
     case 'tab': go(v); return;
     case 'openDish': state.draft = defaultConfig(dishOf(v)); state.editing = null; go('dish'); return;
     case 'toList': addToList(defaultConfig(dishOf(v))); break;
