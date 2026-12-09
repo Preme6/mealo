@@ -79,7 +79,7 @@ const ca = n => 'ca. ' + eur(n);   // Richtpreis-Anzeige
 // Bewusst ein normaler Link ohne Weiterleitung – sonst springt Safari während der Abfrage "In TikTok öffnen?" zur Website.
 const IS_PHONE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 const ttLink = q => IS_PHONE ? 'snssdk1233://search?keyword=' + encodeURIComponent(q) : 'https://www.tiktok.com/search?q=' + encodeURIComponent(q);
-const APP_VERSION = 27;   // bei jedem Update zusammen mit ?v= in index.html erhöhen
+const APP_VERSION = 28;   // bei jedem Update zusammen mit ?v= in index.html erhöhen
 const num = n => Math.round(n).toLocaleString('de-DE');
 const dishOf = id => DISHES.find(d => d.id === id);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -510,11 +510,11 @@ function vHome() {
   return `<div class="screen enter"><header class="hdr">${logoHTML()}<button class="hdr-btn" data-a="editSetup">Angaben</button></header>
     <div class="scroll"><div class="pad-s">
       <div class="seg">${seg}</div>
-      ${trends ? `<div class="sec-h"><h2>🔥 Trends</h2><small>seitlich wischen</small></div><div class="trends">${trends}</div><div class="sec-h"><h2>Gerichte</h2></div>` : ''}
-      <div class="chips scroll-x">${chips}</div>
+      ${trends ? `<div class="sec-h"><h2>🔥 Trends</h2><small>seitlich wischen</small></div><div class="trends" data-sx="trends">${trends}</div><div class="sec-h"><h2>Gerichte</h2></div>` : ''}
+      <div class="chips scroll-x" data-sx="filter">${chips}</div>
       <div class="sec-h"><h2>Küche</h2>${cu !== 'alle' ? '<small>Gerichte aus allen Profilen</small>' : ''}</div>
-      <div class="chips scroll-x">${cchips}</div>
-      <div class="cards">${cards}</div>${none}
+      <div class="chips scroll-x" id="cuisineRow" data-sx="cuisine">${cchips}</div>
+      <div class="cards${state.fadeCards ? ' fade' : ''}">${cards}</div>${none}
       ${hidden > 0 && ok.length ? `<p class="hiddennote">${hidden} ${hidden === 1 ? 'Gericht ist' : 'Gerichte sind'} ausgeblendet (Allergie, Ernährung oder Küche).</p>` : ''}</div></div>${tabbar('home')}</div>`;
 }
 
@@ -704,7 +704,7 @@ const modeSeg = () => `<div class="seg mode"><button class="${state.mode === 'se
 // Selber einkaufen: Checkliste nach Bereichen, ohne Preise und ohne Bestellen
 function vCheck() {
   const sh = shopping(), tk = ticked(), own = ownItems();
-  const row = x => `<div class="row ${tk[x.k] ? 'done' : ''}"><button class="tick" data-a="tick" data-v="${x.k}">
+  const row = x => `<div class="row ckrow ${tk[x.k] ? 'checked' : ''}"><button class="ckbtn" data-a="tick" data-v="${x.k}">
       <span class="chk ${tk[x.k] ? 'on' : ''}"></span>
       <span class="rt"><b>${x.i.n}</b><em>${fmtQty(x.q, x.i.u)}${x.i.pantry ? ' · hast du vielleicht schon' : ` · ${x.packs} × ${fmtQty(x.i.pack, x.i.u)}`}</em></span></button>
       <a class="rewe" href="${reweLink(x.i.n)}" target="_blank" rel="noopener noreferrer" aria-label="Bei REWE suchen">REWE ↗</a></div>`;
@@ -715,8 +715,8 @@ function vCheck() {
   });
   const pan = sh.items.filter(x => x.i.pantry);
   if (pan.length) html += `<div class="sec-h"><h2>Vorrat</h2><small>kurz zu Hause prüfen</small></div><div class="rows">${pan.map(row).join('')}</div>`;
-  html += `<div class="sec-h"><h2>Eigene Artikel</h2></div><div class="rows">${own.map(o => `<div class="row ${o.done ? 'done' : ''}">
-      <button class="tick" data-a="ownTick" data-v="${o.id}"><span class="chk ${o.done ? 'on' : ''}"></span><span class="rt"><b>${esc(o.t)}</b></span></button>
+  html += `<div class="sec-h"><h2>Eigene Artikel</h2></div><div class="rows">${own.map(o => `<div class="row ckrow ${o.done ? 'checked' : ''}">
+      <button class="ckbtn" data-a="ownTick" data-v="${o.id}"><span class="chk ${o.done ? 'on' : ''}"></span><span class="rt"><b>${esc(o.t)}</b></span></button>
       <button class="rx" data-a="ownDel" data-v="${o.id}" aria-label="Entfernen">✕</button></div>`).join('')}</div>
     <div class="search own"><input id="ownin" type="text" placeholder="z. B. Spülmittel, Brot, Äpfel" autocomplete="off"><button class="btn small" data-a="ownAdd">+</button></div>`;
   const all = sh.items.length + own.length, done = sh.items.filter(x => tk[x.k]).length + own.filter(o => o.done).length;
@@ -979,7 +979,7 @@ let lastKey = '', lastSheet = '';
 function render() {
   const sc0 = document.querySelector('.scroll'), top = sc0 ? sc0.scrollTop : 0;
   // seitliche Leisten (Trends, Chips) behalten ihre Position, z. B. nach "Auf die Liste"
-  const sideL = [...app.querySelectorAll('.trends, .chips')].map(e => e.scrollLeft);
+  const sideL = [...app.querySelectorAll('.trends, .chips')].map((e, i) => [e.dataset.sx || i, e.scrollLeft]);
   const views = { splash: vSplash, login: vLogin, setup: vSetup, home: vHome, dish: vDish, cook: vCook, plan: vPlan, list: vList };
   const key = state.screen + ':' + state.setup.step + ':' + state.setup.page + ':' + (state.draft && state.screen === 'dish' ? state.draft.dishId : '');
   let html = views[state.screen]();
@@ -998,7 +998,8 @@ function render() {
   const sc = document.querySelector('.scroll');
   if (sc && key === lastKey) {
     sc.scrollTop = top;
-    app.querySelectorAll('.trends, .chips').forEach((e, i) => { if (sideL[i]) e.scrollLeft = sideL[i]; });
+    const m = new Map(sideL);
+    app.querySelectorAll('.trends, .chips').forEach((e, i) => { const x = m.get(e.dataset.sx || i); if (x) e.scrollLeft = x; });
   }
   lastKey = key;
   if (state.screen === 'splash') setTimeout(() => { if (state.screen === 'splash') go('login'); }, 1700);
@@ -1088,7 +1089,16 @@ function act(a, v) {
 
     // --- Home
     case 'filter': state.filter = v; break;
-    case 'cuisine': state.cuisine = v; break;
+    case 'cuisine': {
+      // Weicher Wechsel: Küchen-Leiste bleibt an derselben Stelle am Bildschirm (die Trends darüber fallen weg),
+      // die Karten blenden kurz ein statt zu springen
+      if (state.cuisine === v) return;
+      const row0 = document.getElementById('cuisineRow'), top0 = row0 ? row0.getBoundingClientRect().top : null;
+      state.cuisine = v; state.fadeCards = true; render(); state.fadeCards = false;
+      const row1 = document.getElementById('cuisineRow'), sc = document.querySelector('.scroll');
+      if (row1 && sc && top0 != null) sc.scrollTop = Math.max(0, sc.scrollTop + row1.getBoundingClientRect().top - top0);
+      return;
+    }
     case 'profile': s.who = v; state.filter = 'alle'; state.cuisine = 'alle'; break;
     case 'tab': go(v); return;
     case 'openDish': state.draft = defaultConfig(dishOf(v)); state.editing = null; go('dish'); return;

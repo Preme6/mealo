@@ -566,9 +566,11 @@ button.ttbtn { font-family: inherit; cursor: pointer; }
 
 /* v26: Selber einkaufen (Checkliste) & Bestellung an Markt */
 .seg.mode { margin: 4px 0 14px; }
-.row .tick { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; text-align: left; }
-.row.done .rt b { text-decoration: line-through; color: var(--mid); }
-.row .rewe { flex: none; font-size: 12px; font-weight: 700; color: var(--mid); border: 1px solid var(--line); border-radius: 6px; padding: 4px 7px; text-decoration: none; }
+.ckrow .ckbtn { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; text-align: left; background: none; border: 0; border-radius: 0; padding: 0; margin: 0; width: auto; height: auto; color: inherit; font: inherit; line-height: normal; animation: none; }
+.ckrow .ckbtn .rt b { color: var(--ink); white-space: normal; }
+.ckrow.checked .rt b { text-decoration: line-through; color: var(--mid); }
+.ckrow.checked .chk { background: var(--olive); border-color: var(--olive); }
+.ckrow .rewe { flex: none; font-size: 11px; font-weight: 700; color: var(--mid); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; text-decoration: none; }
 .row .rx { flex: none; color: var(--mid); font-size: 15px; padding: 4px 8px; }
 .search.own { margin-top: 10px; }
 .foot.stack2 { display: grid; gap: 8px; }
@@ -576,3 +578,7 @@ button.ttbtn { font-family: inherit; cursor: pointer; }
 .sheet .fld { margin-bottom: 10px; }
 .sheet .fld input { padding: 11px; }
 .warn { background: #FFF1EE; color: #A2311F; border-radius: 8px; padding: 10px 12px; font-size: 13px; margin: 8px 0 12px; }
+/* v28: Checkliste (eigene Klassen statt .tick/.done, die schon belegt waren) und Küchenfilter weich wechseln */
+.cards.fade { animation: cardsIn .28s ease-out both; }
+@keyframes cardsIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.scroll { overflow-anchor: none; }
