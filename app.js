@@ -79,7 +79,7 @@ const ca = n => 'ca. ' + eur(n);   // Richtpreis-Anzeige
 // Bewusst ein normaler Link ohne Weiterleitung – sonst springt Safari während der Abfrage "In TikTok öffnen?" zur Website.
 const IS_PHONE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 const ttLink = q => IS_PHONE ? 'snssdk1233://search?keyword=' + encodeURIComponent(q) : 'https://www.tiktok.com/search?q=' + encodeURIComponent(q);
-const APP_VERSION = 26;   // bei jedem Update zusammen mit ?v= in index.html erhöhen
+const APP_VERSION = 27;   // bei jedem Update zusammen mit ?v= in index.html erhöhen
 const num = n => Math.round(n).toLocaleString('de-DE');
 const dishOf = id => DISHES.find(d => d.id === id);
 const clone = o => JSON.parse(JSON.stringify(o));
