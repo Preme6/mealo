@@ -582,3 +582,7 @@ button.ttbtn { font-family: inherit; cursor: pointer; }
 .cards.fade { animation: cardsIn .28s ease-out both; }
 @keyframes cardsIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .scroll { overflow-anchor: none; }
+/* v29: Budget-Vorschlag im Wochenplan */
+.plhint { margin: 10px 0 4px; padding: 10px 12px; background: #EEF5E8; border-radius: 10px; font-size: 13px; line-height: 1.4; color: var(--ink); }
+.plhint .chips { margin-top: 8px; }
+.plhint .chip { padding: 7px 12px; font-size: 13px; }

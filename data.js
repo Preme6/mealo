@@ -168,7 +168,13 @@ const ING = {
   ananas:       ing('Ananas (Dose)', 'g', 340, 1.19, 0.4, 60, TR, { carb: 1 }),
   essig:        ing('Weißweinessig', 'ml', 500, 0.79, 0, 20, VO, { pantry: true }),
   mie:          ing('Mie-Nudeln', 'g', 250, 1.19, 12, 360, TR, { al: G, carb: 1, alt: ['reisnudeln'], kw: 'nudeln' }),
-  senf:         ing('Senf', 'g', 250, 0.59, 6, 90, VO, { pantry: true, al: ['senf'] })
+  senf:         ing('Senf', 'g', 250, 0.59, 6, 90, VO, { pantry: true, al: ['senf'] }),
+
+  // ---- Frühstück, Snacks & Basics (v29) – Preise geschätzt
+  brot:         ing('Vollkornbrot', 'g', 500, 1.29, 8, 220, BR, { al: G, carb: 1, kw: 'brot' }),
+  kaese_sch:    ing('Gouda in Scheiben', 'g', 150, 1.19, 25, 360, KR, Object.assign({ alt: ['veg_kaese'], kw: 'käse' }, MILCH)),
+  aepfel:       ing('Äpfel', 'g', 1000, 1.99, 0.3, 52, OG, { carb: 1, kw: 'apfel obst' }),
+  wasser:       ing('Mineralwasser (6 × 1,5 l)', 'Stk', 1, 1.49, 0, 0, 'Getränke', { kw: 'wasser getränke' })
 };
 // Suchwörter vorbereiten (Name + kw), für "Was magst du nicht"
 Object.keys(ING).forEach(k => {
@@ -213,6 +219,7 @@ const PRICE_S = {
   toum: 1.18,
   risottoreis: 1.99, bruehe: 1.49, gnocchi: 1.79, bulgur: 1.69, sucuk: 3.49, kochbanane: 1.19,
   augenbohnen: 1.29, erdnuesse: 1.99, ananas: 1.49, essig: 1.19, mie: 1.49, senf: 1.19,
+  brot: 1.79, kaese_sch: 1.79, aepfel: 2.49, wasser: 1.99,
 };
 for (const k in PRICE_S) ING[k].ps = PRICE_S[k];
 
@@ -220,6 +227,13 @@ for (const k in PRICE_S) ING[k].ps = PRICE_S[k];
 const CUISINES = [['italienisch', 'Italienisch'], ['mediterran', 'Mediterran'], ['tuerkisch', 'Türkisch'], ['nigerianisch', 'Nigerianisch'],
   ['chinesisch', 'Chinesisch'], ['koreanisch', 'Koreanisch'], ['japanisch', 'Japanisch'], ['indisch', 'Indisch'], ['mexikanisch', 'Mexikanisch'], ['deutsch', 'Deutsch']];
 const CUISINE_LABEL = Object.fromEntries(CUISINES);
+
+// Mahlzeiten pro Tag (v29). Gerichte mit meal: 'fruehstueck' | 'snack' sind für alle Profile (group 'basis'),
+// Mittag und Abend kommen aus den normalen Gerichten des Profils.
+const MEALS = [['fruehstueck', 'Frühstück'], ['mittag', 'Mittag'], ['abend', 'Abend'], ['snack', 'Snack']];
+const MEAL_LABEL = Object.fromEntries(MEALS);
+// Basics pro Person und Woche (optional auf der Liste)
+const BASICS = [['milch', 1000], ['brot', 500], ['ei', 4], ['aepfel', 500], ['banane', 500], ['wasser', 1]];
 
 // Allergene, Ernährungsart und Zutaten-Tags werden aus den Zutaten abgeleitet (siehe app.js → info()).
 const DISHES = [
@@ -554,5 +568,47 @@ const DISHES = [
   { id: 'geschnetzeltes', group: 'athlet', cuisine: 'deutsch', name: 'Putengeschnetzeltes mit Pilzen', emoji: '🍄', hue: 38, time: 25, tags: ['reis'], eq: [['herd']], goals: ['lowfat'],
     sub: 'Mageres Putenfleisch in heller Champignonsauce, Reis',
     base: [['pute', 180], ['champ', 150], ['mehl', 5], ['milch', 100], ['bruehe', 2], ['reis', 60, 'opt'], ['oel', 5], ['salz', 1], ['pfeffer', 0.5], ['kraeuter', 3, 'opt']],
-    extras: [['sahne', 30], ['brokkoli', 100], ['spinat', 60]] }
+    extras: [['sahne', 30], ['brokkoli', 100], ['spinat', 60]] },
+
+  // =============== FRÜHSTÜCK & SNACKS (v29, für alle Profile) ===============
+  { id: 'oats', group: 'basis', meal: 'fruehstueck', name: 'Overnight Oats', emoji: '🥣', hue: 40, time: 5, tags: [], eq: [[]], goals: ['lowfat'],
+    sub: 'Am Vorabend fertig: Hafer, Milch, Beeren',
+    base: [['haferflocken', 50], ['milch', 150], ['joghurt', 50, 'opt'], ['beeren', 60, 'opt'], ['honig', 8, 'opt']],
+    extras: [['banane', 80], ['mandeln', 15], ['erdnussbutter', 15]] },
+  { id: 'ruehrei', group: 'basis', meal: 'fruehstueck', name: 'Rührei mit Brot', emoji: '🍳', hue: 48, time: 10, tags: [], eq: [['herd']], goals: [],
+    sub: 'Cremiges Rührei, Vollkornbrot, Tomate',
+    base: [['ei', 2], ['butter', 5, 'opt'], ['brot', 100], ['tomate', 60, 'opt'], ['kraeuter', 3, 'opt'], ['salz', 0.5], ['pfeffer', 0.3]],
+    extras: [['kaese_sch', 30], ['avocado', 0.5], ['speck', 30]] },
+  { id: 'joghurtbowl', group: 'basis', meal: 'fruehstueck', name: 'Joghurt-Müsli mit Banane', emoji: '🍌', hue: 50, time: 5, tags: [], eq: [[]], goals: [],
+    sub: 'Ohne Kochen: Joghurt, Haferflocken, Obst',
+    base: [['joghurt', 200], ['haferflocken', 40], ['banane', 100, 'opt'], ['honig', 8, 'opt'], ['mandeln', 10, 'opt']],
+    extras: [['beeren', 60], ['erdnussbutter', 15]] },
+  { id: 'kaesebrot', group: 'basis', meal: 'fruehstueck', name: 'Käsebrot mit Gurke', emoji: '🥪', hue: 45, time: 5, tags: [], eq: [[]], goals: [],
+    sub: 'Der Klassiker: Vollkornbrot, Gouda, Gemüse',
+    base: [['brot', 100], ['butter', 10, 'opt'], ['kaese_sch', 40], ['gurke', 0.2, 'opt'], ['tomate', 60, 'opt']],
+    extras: [['ei', 1], ['kraeuter', 3]] },
+  { id: 'pancakes', group: 'basis', meal: 'fruehstueck', name: 'Bananen-Pancakes', emoji: '🥞', hue: 38, time: 15, tags: [], eq: [['herd']], goals: [],
+    sub: 'Aus 3 Zutaten: Banane, Ei, Haferflocken',
+    base: [['banane', 100], ['ei', 2], ['haferflocken', 40], ['oel', 5], ['honig', 8, 'opt']],
+    extras: [['beeren', 60], ['skyr', 100], ['erdnussbutter', 15]] },
+  { id: 'avotoast', group: 'basis', meal: 'fruehstueck', name: 'Avocado-Toast mit Ei', emoji: '🥑', hue: 95, time: 10, tags: [], eq: [['herd']], goals: [],
+    sub: 'Geröstetes Brot, Avocado, Spiegelei',
+    base: [['brot', 100], ['avocado', 0.5], ['ei', 1], ['zitrone', 0.15, 'opt'], ['oel', 3], ['salz', 0.5], ['pfeffer', 0.3]],
+    extras: [['feta', 30], ['cherry', 60], ['sriracha', 5]] },
+  { id: 'apfelerdnuss', group: 'basis', meal: 'snack', name: 'Apfel mit Erdnussbutter', emoji: '🍎', hue: 0, time: 3, tags: [], eq: [[]], goals: [],
+    sub: 'Süß, knackig, satt bis zum Abendessen',
+    base: [['aepfel', 150], ['erdnussbutter', 20]],
+    extras: [['haferflocken', 15]] },
+  { id: 'gemuesesticks', group: 'basis', meal: 'snack', name: 'Gemüsesticks mit Hummus', emoji: '🥕', hue: 30, time: 5, tags: [], eq: [[]], goals: ['lowfat'],
+    sub: 'Möhre, Gurke, Paprika zum Dippen',
+    base: [['moehren', 80], ['gurke', 0.25, 'opt'], ['paprika', 0.3, 'opt'], ['hummus', 50]],
+    extras: [['pita', 1]] },
+  { id: 'quarkbeeren', group: 'basis', meal: 'snack', name: 'Quark mit Beeren', emoji: '🫐', hue: 260, time: 3, tags: [], eq: [[]], goals: ['lowfat'],
+    sub: 'Viel Protein: Magerquark, Beeren, Honig',
+    base: [['quark', 150], ['beeren', 80], ['honig', 8, 'opt']],
+    extras: [['haferflocken', 20], ['mandeln', 10]] },
+  { id: 'bananenuss', group: 'basis', meal: 'snack', name: 'Banane & Mandeln', emoji: '🥜', hue: 52, time: 1, tags: [], eq: [[]], goals: [],
+    sub: 'Für unterwegs, ganz ohne Aufwand',
+    base: [['banane', 120], ['mandeln', 20]],
+    extras: [['aepfel', 150]] }
 ];

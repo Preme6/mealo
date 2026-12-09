@@ -617,6 +617,60 @@ const RECIPES = {
     ['{milch} und {bruehe} einrühren, aufkochen und 3 Minuten köcheln, bis die Sauce bindet.', '', 3, 'k'],
     ['Pute zurückgeben, salzen, pfeffern und 2 Minuten ziehen lassen(( , mit {kraeuter} bestreuen)).', 'salz,pfeffer', 2, 'k'],
     ['((Mit {reis}-Beilage servieren.))'],
+  ]},
+
+  // =============== FRÜHSTÜCK & SNACKS (v29) ===============
+  oats: { prep: 5, cook: 0, diff: 'Leicht', steps: [
+    ['{haferflocken} mit {milch}(( und {joghurt})) in einem Glas verrühren.'],
+    ['Abgedeckt über Nacht in den Kühlschrank stellen.'],
+    ['Morgens(( mit {beeren}))(( und {honig})) toppen und kalt essen.'],
+  ]},
+  ruehrei: { prep: 3, cook: 7, diff: 'Leicht', steps: [
+    ['{ei} mit Salz und Pfeffer verquirlen.', 'salz,pfeffer'],
+    ['(({butter} in der Pfanne schmelzen.))', '', 0, 'm'],
+    ['Eier hineingeben und bei kleiner Hitze langsam rühren, bis sie gerade gestockt sind.', '', 3, 'k'],
+    ['{brot} in Scheiben schneiden(( , {tomate} in Scheiben dazulegen))(( und mit {kraeuter} bestreuen)).'],
+  ]},
+  joghurtbowl: { prep: 5, cook: 0, diff: 'Leicht', steps: [
+    ['{joghurt} in eine Schüssel geben.'],
+    ['{haferflocken} darüberstreuen.'],
+    ['(({banane} in Scheiben schneiden und darauflegen.))'],
+    ['((Mit {honig+mandeln} toppen.))'],
+  ]},
+  kaesebrot: { prep: 5, cook: 0, diff: 'Leicht', steps: [
+    ['{brot} in Scheiben schneiden(( und dünn mit {butter} bestreichen)).'],
+    ['{kaese_sch} darauflegen.'],
+    ['(({gurke+tomate} in Scheiben schneiden und dazulegen.))'],
+  ]},
+  pancakes: { prep: 5, cook: 10, diff: 'Leicht', steps: [
+    ['{banane} mit einer Gabel fein zerdrücken.'],
+    ['{ei} und {haferflocken} unterrühren, 5 Minuten quellen lassen.', '', 5, ''],
+    ['Öl in der Pfanne erhitzen. Pro Pancake einen Esslöffel Teig hineingeben.', 'oel', 0, 'm'],
+    ['2 Minuten pro Seite goldbraun braten.', '', 4, 'm'],
+    ['(({honig} darüberträufeln und ))warm essen.'],
+  ]},
+  avotoast: { prep: 5, cook: 5, diff: 'Leicht', steps: [
+    ['{brot} in Scheiben schneiden und toasten oder in der trockenen Pfanne rösten.', '', 2, 'm'],
+    ['{avocado} mit einer Gabel zerdrücken, mit Salz und Pfeffer(( und dem Saft von {zitrone})) würzen.', 'salz,pfeffer'],
+    ['Öl in der Pfanne erhitzen und {ei} als Spiegelei braten.', 'oel', 3, 'm'],
+    ['Avocado aufs Brot streichen und das Ei darauflegen.'],
+  ]},
+  apfelerdnuss: { prep: 3, cook: 0, diff: 'Leicht', steps: [
+    ['{aepfel} waschen, entkernen und in Spalten schneiden.'],
+    ['Mit {erdnussbutter} zum Dippen servieren.'],
+  ]},
+  gemuesesticks: { prep: 5, cook: 0, diff: 'Leicht', steps: [
+    ['{moehren} schälen und in Stifte schneiden.'],
+    ['(({gurke+paprika} in Stifte schneiden.))'],
+    ['Mit {hummus} zum Dippen servieren.'],
+  ]},
+  quarkbeeren: { prep: 3, cook: 0, diff: 'Leicht', steps: [
+    ['{beeren} auftauen lassen oder kurz in der Mikrowelle antauen.'],
+    ['{quark} glatt rühren(( und mit {honig} süßen)).'],
+    ['Beeren darauf verteilen.'],
+  ]},
+  bananenuss: { prep: 1, cook: 0, diff: 'Leicht', steps: [
+    ['{banane} und {mandeln} einpacken – fertig für unterwegs.'],
   ]}
 
 };

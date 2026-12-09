@@ -7,7 +7,7 @@
 const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const ONE = 'Einzeln'; // Pseudo-Tag für einzelne Gerichte außerhalb der Woche
 const GROUP_LABEL = { familie: 'Familie', single: 'Nur ich', athlet: 'Training' };
-const CATS = ['Obst & Gemüse', 'Fleisch & Fisch', 'Kühlregal', 'Brot & Backwaren', 'Trocken & Konserven', 'Tiefkühl'];
+const CATS = ['Obst & Gemüse', 'Fleisch & Fisch', 'Kühlregal', 'Brot & Backwaren', 'Trocken & Konserven', 'Tiefkühl', 'Getränke'];
 const DEFAULT_BUDGET = { single: 45, familie: 120, athlet: 65 };
 const SLOTS = ['Heute 18–20 Uhr', 'Morgen 08–10 Uhr', 'Morgen 18–20 Uhr'];
 const MEAT = ['schwein', 'rind', 'lamm', 'gefluegel'], SEA = ['fisch', 'krebs', 'weich'];
@@ -52,6 +52,8 @@ const state = {
     allergy: 'nein', allergens: [],
     dislikes: [],          // Suchwörter in Kleinbuchstaben, z.B. 'zwiebeln'
     goals: [],
+    meals: ['abend'],      // Mahlzeiten pro Tag: fruehstueck, mittag, abend, snack (Standard wie bisher: nur Abend)
+    basics: false,         // Basics (Milch, Brot, Eier, Obst, Wasser) mit auf die Liste
     tools: ['herd', 'backofen', 'airfryer', 'mikrowelle', 'mixer', 'wasserkocher']
   },
   mode: 'liefern',      // 'selbst' = Checkliste zum Selber-Einkaufen, 'liefern' = Warenkorb + Bestellung (gespeichert in localStorage)
@@ -79,7 +81,7 @@ const ca = n => 'ca. ' + eur(n);   // Richtpreis-Anzeige
 // Bewusst ein normaler Link ohne Weiterleitung – sonst springt Safari während der Abfrage "In TikTok öffnen?" zur Website.
 const IS_PHONE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 const ttLink = q => IS_PHONE ? 'snssdk1233://search?keyword=' + encodeURIComponent(q) : 'https://www.tiktok.com/search?q=' + encodeURIComponent(q);
-const APP_VERSION = 28;   // bei jedem Update zusammen mit ?v= in index.html erhöhen
+const APP_VERSION = 29;   // bei jedem Update zusammen mit ?v= in index.html erhöhen
 const num = n => Math.round(n).toLocaleString('de-DE');
 const dishOf = id => DISHES.find(d => d.id === id);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -216,7 +218,8 @@ function defaultConfig(d) {
 }
 
 // ---------------------------------------------------------------- Wochenplan
-const sortedPlan = () => state.plan.slice().sort((a, b) => (DAYS.indexOf(a.day) + 1 || 99) - (DAYS.indexOf(b.day) + 1 || 99) || a.id - b.id);
+const MEAL_ORDER = ['fruehstueck', 'mittag', 'snack', 'abend'];
+const sortedPlan = () => state.plan.slice().sort((a, b) => (DAYS.indexOf(a.day) + 1 || 99) - (DAYS.indexOf(b.day) + 1 || 99) || MEAL_ORDER.indexOf(mealOf(a)) - MEAL_ORDER.indexOf(mealOf(b)) || a.id - b.id);
 
 function swapEntry(e, dishId) {
   const cfg = defaultConfig(dishOf(dishId));
@@ -224,14 +227,19 @@ function swapEntry(e, dishId) {
 }
 
 // Plan aus den Setup-Antworten bauen: nur passende Gerichte, bewerten, auf Tage verteilen, Budget prüfen
-function buildPlan(shuffle) {
+// Welche Gerichte passen zu einer Mahlzeit? Frühstück/Snack: eigene Gerichte; Mittag/Abend: Hauptgerichte des Profils
+function mealPool(meal) {
   const s = state.setup;
-  const days = DAYS.filter(d => s.days.includes(d));
-  let pool = DISHES.filter(d => d.group === s.who && avail(d));
-  if (!pool.length) pool = DISHES.filter(d => d.group !== 'trend' && avail(d)); // Notlösung: auch andere Profile
-  if (!pool.length) { state.plan = []; return; }
-
-  const info0 = pool.map(d => { const cfg = defaultConfig(d); return { d, cfg, i: info(d, cfg) }; });
+  if (meal === 'fruehstueck' || meal === 'snack') return DISHES.filter(d => d.meal === meal && avail(d));
+  let pool = DISHES.filter(d => d.group === s.who && !d.meal && avail(d));
+  if (!pool.length) pool = DISHES.filter(d => d.group !== 'trend' && !d.meal && avail(d)); // Notlösung: auch andere Profile
+  return pool;
+}
+const mealOf = e => e.meal || 'abend';
+const slotFor = d => d.meal || 'abend';
+function ranked(meal, shuffle) {
+  const s = state.setup, info0 = mealPool(meal).map(d => { const cfg = defaultConfig(d); return { d, cfg, i: info(d, cfg) }; });
+  if (!info0.length) return info0;
   const costs = info0.map(x => x.i.c.cost), mn = Math.min(...costs), mx = Math.max(...costs);
   info0.forEach((x, n) => {
     let sc = shuffle ? Math.random() * 1.5 : 0;
@@ -239,17 +247,51 @@ function buildPlan(shuffle) {
     sc += mx === mn ? 0 : (1 - (costs[n] - mn) / (mx - mn)) * 0.3;   // bei Gleichstand: lieber günstig
     x.score = sc - n * 0.001;
   });
-  info0.sort((a, b) => b.score - a.score);
-  state.plan = days.map((day, n) => Object.assign({ id: state.nextId++, day }, clone(info0[n % info0.length].cfg)));
-
-  // Budget: teuerstes Gericht so lange durch das günstigste ersetzen, bis es passt
-  const cheapest = info0.slice().sort((a, b) => a.i.c.cost - b.i.c.cost)[0];
-  for (let n = 0; n < 8 && shopping(true).total > s.budget; n++) {
-    const cand = state.plan.filter(e => e.dishId !== cheapest.d.id)
-      .sort((a, b) => calc(dishOf(b.dishId), b).total - calc(dishOf(a.dishId), a).total)[0];
-    if (!cand) break;
-    swapEntry(cand, cheapest.d.id);
+  return info0.sort((a, b) => b.score - a.score);
+}
+// Einträge für eine Mahlzeit über alle gewählten Tage; Mittag und Abend teilen sich die Hauptgerichte (keine Doppelten)
+function genMeal(meal, shuffle, offset) {
+  const days = DAYS.filter(d => state.setup.days.includes(d)), r = ranked(meal, shuffle);
+  if (!r.length) return [];
+  return days.map((day, n) => Object.assign({ id: state.nextId++, day, meal }, clone(r[(n + (offset || 0)) % r.length].cfg)));
+}
+function buildPlan(shuffle) {
+  const s = state.setup, meals = MEALS.map(m => m[0]).filter(m => s.meals.includes(m));
+  const nDays = DAYS.filter(d => s.days.includes(d)).length;
+  state.plan = [];
+  meals.forEach(m => { state.plan = state.plan.concat(genMeal(m, shuffle, m === 'mittag' && meals.includes('abend') ? nDays : 0)); });
+  fitBudget();
+}
+// Budget: teuerstes Gericht so lange durch das günstigste derselben Mahlzeit ersetzen, bis es passt
+function fitBudget() {
+  const s = state.setup;
+  for (let n = 0; n < 40 && shopping(true).total > s.budget; n++) {
+    const byCost = state.plan.slice().sort((a, b) => calc(dishOf(b.dishId), b).total - calc(dishOf(a.dishId), a).total);
+    let done = false;
+    for (const cand of byCost) {
+      // günstigere Alternative derselben Mahlzeit; nicht schon am selben Tag, möglichst selten im Plan
+      const curCost = calc(dishOf(cand.dishId), defaultConfig(dishOf(cand.dishId))).cost;
+      const sameDay = new Set(state.plan.filter(e => e.day === cand.day && e !== cand).map(e => e.dishId));
+      const uses = id => state.plan.filter(e => e.dishId === id).length;
+      const alt = ranked(mealOf(cand)).filter(x => x.i.c.cost < curCost - 0.01 && !sameDay.has(x.d.id))
+        .sort((a, b) => uses(a.d.id) - uses(b.d.id) || a.i.c.cost - b.i.c.cost)[0];
+      if (alt) { swapEntry(cand, alt.d.id); done = true; break; }
+    }
+    if (!done) break;
   }
+}
+// Vorschlag: eine Mahlzeit zum bestehenden Plan dazunehmen, ohne die übrigen Einträge anzufassen
+function addMeal(meal) {
+  const s = state.setup;
+  if (!s.meals.includes(meal)) s.meals.push(meal);
+  state.plan = state.plan.filter(e => mealOf(e) !== meal);
+  const used = new Set(state.plan.map(e => e.dishId));
+  let add = genMeal(meal, false);
+  if (meal === 'mittag' || meal === 'abend') {   // möglichst andere Hauptgerichte als schon im Plan
+    const r = ranked(meal).filter(x => !used.has(x.d.id));
+    if (r.length) add = add.map((e, n) => Object.assign(e, clone(r[n % r.length].cfg), { id: e.id, day: e.day, meal }));
+  }
+  state.plan = state.plan.concat(add);
 }
 
 // ---------------------------------------------------------------- Einkaufsliste
@@ -258,6 +300,10 @@ function buildPlan(shuffle) {
 function shopping(planOnly) {
   const need = {};
   (planOnly ? state.plan : state.plan.concat(state.listDishes)).forEach(e => activeLines(dishOf(e.dishId), e).forEach(l => { need[l.use] = (need[l.use] || 0) + l.q * e.portions; }));
+  if (state.setup.basics) {   // Basics pro Person und Woche
+    const n = who() === 'familie' ? state.setup.people : 1;
+    BASICS.forEach(([k, q]) => { need[k] = (need[k] || 0) + q * n; });
+  }
   const items = Object.keys(need).map(k => {
     const i = ING[k], q = need[k], packs = Math.max(1, Math.ceil(q / i.pack - 1e-6));
     const inCart = i.pantry ? !!state.shopPantry[k] : !state.shopOff[k];
@@ -326,7 +372,7 @@ function previewPlan() {
   state.plan = keep; state.nextId = id;
   return { plan, total };
 }
-const STEP_COUNT = 4, REQ = ['who', 'budget', 'allergy', 'mode', 'done', 'more'];
+const STEP_COUNT = 5, REQ = ['who', 'meals', 'budget', 'allergy', 'mode', 'done', 'more'];
 const DONE = REQ.indexOf('done'), MORE = REQ.indexOf('more');
 function setupSummary() {
   const s = state.setup;
@@ -337,6 +383,7 @@ function setupSummary() {
     tools: s.tools.length === Object.keys(TOOLS).length ? 'Alles vorhanden' : (s.tools.map(t => TOOLS[t]).join(', ') || 'Nichts gewählt'),
     days: s.days.length === 7 ? 'Alle 7 Tage' : (s.days.join(', ') || 'Kein Tag'),
     store: storeName(),
+    meals: MEALS.filter(m => s.meals.includes(m[0])).map(m => m[1]).join(', ') + (s.basics ? ' + Basics' : ''),
     mode: state.mode === 'selbst' ? 'Selber einkaufen (Checkliste)' : 'Liefern lassen',
     market: market().phone || market().email ? market().name : 'Noch nicht eingerichtet'
   };
@@ -370,6 +417,13 @@ function vSetup() {
       body += '<div class="chips">' + Object.keys(ALLERGENS).map(a => chip('alg', a, s.allergens.includes(a), ALLERGENS[a])).join('') + '</div>'
         + '<p class="hint">Prototyp: Allergen-Angaben sind Schätzwerte, nicht medizinisch verlässlich. Prüfe immer die Packung.</p>';
     }
+  } else if (page === 'meals') {
+    q = 'Welche Mahlzeiten planst du?'; ok = s.meals.length > 0;
+    const sub = { fruehstueck: 'Einfache Ideen wie Oats, Rührei, Pancakes', mittag: 'Ein zweites warmes Gericht', abend: 'Das Hauptgericht des Tages', snack: 'Kleinigkeiten für zwischendurch' };
+    body = MEALS.map(([k, t]) => opt('meal', k, s.meals.includes(k), t, sub[k])).join('')
+      + `<button class="opt ${s.basics ? 'on' : ''}" data-a="basicsT"><b>+ Basics für die Woche</b><span>Milch, Brot, Eier, Obst, Wasser – passend für ${who() === 'familie' ? s.people + ' Personen' : '1 Person'}</span></button>`
+      + '<p class="hint">Mehrfachauswahl. Mindestens eine Mahlzeit.</p>';
+    if (s.page) { back = 'closePage'; foot = `<div class="foot"><button class="btn block" data-a="closePage" ${ok ? '' : 'disabled'}>Fertig</button></div>`; }
   } else if (page === 'mode') {
     q = 'Wie willst du einkaufen?';
     body = opt('mode', 'selbst', state.mode === 'selbst', '🛒 Selber einkaufen', 'Du bekommst eine Checkliste für den Laden – abhaken, eigene Artikel dazuschreiben')
@@ -384,7 +438,7 @@ function vSetup() {
     const rows = top3.map(e => {
       const d = dishOf(e.dishId), c = calc(d, e);
       return `<div class="mini"><div class="thumb" style="--h:${d.hue}">${d.emoji}</div>
-        <div class="mt2"><small>${e.day}</small><b>${entryName(e)}</b></div><div class="price"><strong>${ca(c.total)}</strong></div></div>`;
+        <div class="mt2"><small>${e.day}${state.setup.meals.length > 1 ? ' · ' + MEAL_LABEL[mealOf(e)] : ''}</small><b>${entryName(e)}</b></div><div class="price"><strong>${ca(c.total)}</strong></div></div>`;
     }).join('');
     q = '';
     body = `<div class="done-hero"><svg class="check" viewBox="0 0 80 80"><circle cx="40" cy="40" r="34"/><path d="M24 41 l11 11 l21 -23"/></svg>
@@ -404,7 +458,7 @@ function vSetup() {
     const m = setupSummary();
     q = 'Mehr anpassen';
     const row = (p, t) => `<button class="opt link-row" data-a="openPage" data-v="${p}"><b>${t}</b><span>${m[p]}</span></button>`;
-    body = row('mode', 'Wie kaufst du ein?') + row('market', 'Markt für Bestellungen') + row('store', 'Wo kaufst du ein?') + row('diet', 'Ernährung') + row('dis', 'Was magst du nicht') + row('goals', 'Worauf achtest du') + row('tools', 'Küche') + row('days', 'Tage')
+    body = row('meals', 'Mahlzeiten pro Tag') + row('mode', 'Wie kaufst du ein?') + row('market', 'Markt für Bestellungen') + row('store', 'Wo kaufst du ein?') + row('diet', 'Ernährung') + row('dis', 'Was magst du nicht') + row('goals', 'Worauf achtest du') + row('tools', 'Küche') + row('days', 'Tage')
       + `<button class="link" data-a="basics">Für wen, Budget oder Allergien ändern</button><p class="ver">Mealo Version ${APP_VERSION}</p>`;
     foot = `<div class="foot"><button class="btn block" data-a="build">${state.plan.length ? 'Plan neu erstellen' : 'Plan anzeigen'}</button></div>`;
   } else {
@@ -470,17 +524,18 @@ const omitText = res => res.omitted.map(k => ING[k].n);
 
 function vHome() {
   const g = who(), f = state.filter, cu = state.cuisine;
-  const all = cu === 'alle' ? DISHES.filter(d => d.group === g) : DISHES.filter(d => d.cuisine === cu), ok = all.filter(avail);
+  const mealF = f === 'fruehstueck' || f === 'snack';
+  const all = mealF ? DISHES.filter(d => d.meal === f) : cu === 'alle' ? DISHES.filter(d => d.group === g) : DISHES.filter(d => d.cuisine === cu), ok = all.filter(avail);
   const rows = ok.map(d => { const cfg = defaultConfig(d); return { d, cfg, res: resolve(d, cfg.variant), i: info(d, cfg) }; });
   const list = rows.filter(x => {
-    if (f === 'alle') return true;
+    if (f === 'alle' || mealF) return true;
     if (f === 'schnell') return minTime(x.d) <= 20;
     if (f === 'fleisch') return x.i.meat;
     if (f === 'veggie') return x.i.diet === 'Vegan' || x.i.diet === 'Vegetarisch';
     if (f === 'fisch') return x.i.fish;
     return x.d.tags.includes(f);
   });
-  const chips = [['alle', 'Alle'], ['pasta', 'Pasta'], ['reis', 'Reis'], ['fleisch', 'Fleisch'], ['veggie', 'Veggie'], ['fisch', 'Fisch'], ['schnell', 'Schnell']]
+  const chips = [['alle', 'Alle'], ['pasta', 'Pasta'], ['reis', 'Reis'], ['fleisch', 'Fleisch'], ['veggie', 'Veggie'], ['fisch', 'Fisch'], ['schnell', 'Schnell'], ['fruehstueck', 'Frühstück'], ['snack', 'Snacks']]
     .map(([k, t]) => `<button class="chip ${f === k ? 'on' : ''}" data-a="filter" data-v="${k}">${t}</button>`).join('');
   const cchips = [['alle', 'Alle Küchen']].concat(CUISINES)
     .map(([k, t]) => `<button class="chip ${cu === k ? 'on' : ''}" data-a="cuisine" data-v="${k}">${t}</button>`).join('');
@@ -673,13 +728,23 @@ function vDish() {
         : `<button class="btn" data-a="draftToList">Auf die Liste</button><button class="btn ghost" data-a="addPlan">Zum Wochenplan</button>`}</div></div>${tabbar(editing ? 'plan' : 'home')}</div>`;
 }
 
+// Bleibt viel Budget übrig, Mahlzeiten oder Basics vorschlagen (nur was noch fehlt)
+function planHint(total, budget) {
+  const s = state.setup, free = budget - total;
+  if (!state.plan.length || free < budget * 0.3) return '';
+  const miss = MEALS.filter(m => !s.meals.includes(m[0])).map(([k, t]) => `<button class="chip" data-a="addMeal" data-v="${k}">+ ${t}</button>`);
+  if (!s.basics) miss.push('<button class="chip" data-a="addBasics">+ Basics</button>');
+  if (!miss.length) return '';
+  return `<div class="plhint"><b>Noch ${eur(free)} frei.</b> Willst du mehr für die Woche einplanen?<div class="chips">${miss.join('')}</div></div>`;
+}
+
 function vPlan() {
   // Budget zählt alles, was gekauft wird: Wochenplan + direkt auf die Liste gesetzte Gerichte
   const sh = shopping(), b = state.setup.budget, over = sh.total - b, pct = Math.min(100, sh.total / b * 100);
   const extraN = state.listDishes.length;
   const rows = sortedPlan().map(e => {
     const d = dishOf(e.dishId), c = calc(d, e), res = resolve(d, e.variant), sw = swapText(res), om = omitText(res);
-    return `<div class="dcard"><div class="dtop"><span class="dlab">${e.day === ONE ? 'Einzeln' : e.day}</span>
+    return `<div class="dcard"><div class="dtop"><span class="dlab">${e.day === ONE ? 'Einzeln' : e.day}${state.setup.meals.length > 1 || mealOf(e) !== 'abend' ? ' · ' + MEAL_LABEL[mealOf(e)] : ''}</span>
         <button class="swapbtn" data-a="swapOpen" data-v="${e.id}">⇄ Tauschen</button></div>
       <div class="dmain tapcard" data-a="openEntry" data-v="${e.id}"><div class="dthumb" style="--h:${d.hue}">${d.emoji}</div>
         <div class="dinfo"><h3>${entryName(e)}</h3><p>⏱ ${timeOf(d, e.variant)} Min. · ${e.portions} ${e.portions === 1 ? 'Portion' : 'Portionen'}</p>
@@ -690,8 +755,9 @@ function vPlan() {
   const body = state.plan.length ? rows : `<div class="emptybox"><p>Noch nichts geplant.</p><button class="btn" data-a="regen">Plan vorschlagen</button></div>`;
   return `<div class="screen enter"><header class="hdr"><span class="hdr-title big">Wochenplan</span></header>
     <div class="scroll"><div class="pad-s">
-      <div class="meter"><div class="mt"><span>Einkauf</span><b>${ca(sh.total)}</b><span>von ${eur(b)}</span></div>
+      <div class="meter"><div class="mt"><span>Budget genutzt</span><b>${ca(sh.total)}</b><span>von ${eur(b)}</span></div>
         <div class="bar"><i class="${over > 0 ? 'over' : ''}" style="width:${pct}%"></i></div>
+        ${planHint(sh.total, b)}
         <p class="${over > 0 ? 'bad' : ''}">${over > 0 ? eur(over) + ' mehr als dein Budget' : eur(-over) + ' unter dem Budget'} · davon verbraucht ${eur(sh.used)} (Rest bleibt im Schrank)${extraN ? ` · inkl. ${extraN} ${extraN === 1 ? 'Gericht' : 'Gerichte'} direkt auf der Liste` : ''}</p></div>
       <div class="entries">${body}</div>
       <div class="two"><button class="btn ghost" data-a="regen">Neu vorschlagen</button><button class="btn ghost" data-a="tab" data-v="home">+ Gericht</button></div>
@@ -822,7 +888,7 @@ function vSheet() {
   } else if (s.type === 'swap') {
     const cur = state.plan.find(e => e.id === s.id), curD = dishOf(cur.dishId), curC = calc(curD, defaultConfig(curD)).cost;
     const ath = who() === 'athlet';
-    let pool = DISHES.filter(d => d.group === who() && avail(d)); if (!pool.length) pool = DISHES.filter(d => d.group !== 'trend' && avail(d));   // wie beim Plan-Bau
+    const pool = mealPool(mealOf(cur));   // wie beim Plan-Bau, passend zur Mahlzeit
     const all = pool.map(d => ({ d, c: calc(d, defaultConfig(d)), t: minTime(d) }));
     const sorted = all.map(x => x.c.cost).sort((p, q) => p - q), med = sorted[Math.floor((sorted.length - 1) / 2)];
     const f = s.f || [];
@@ -1023,7 +1089,7 @@ function copyText(text) {
   else fallback();
 }
 
-function addToPlan(day, cfg) { state.listDishes = state.listDishes.filter(e => e.dishId !== cfg.dishId); state.plan.push(Object.assign(clone(cfg), { id: state.nextId++, day })); }
+function addToPlan(day, cfg) { state.listDishes = state.listDishes.filter(e => e.dishId !== cfg.dishId); state.plan.push(Object.assign(clone(cfg), { id: state.nextId++, day, meal: slotFor(dishOf(cfg.dishId)) })); }
 
 // Abneigung per Suchfeld hinzufügen
 // Gleiches Gericht nochmal → Eintrag ersetzen (nimmt neue Extras/Abwahlen mit), nicht doppelt zählen
@@ -1063,6 +1129,10 @@ function act(a, v) {
     case 'day': toggle(s.days, v); break;
     case 'diet': if (v === 'alles') s.diet = []; else toggle(s.diet, v); break;
     case 'store': s.store = v; break;
+    case 'meal': if (s.meals.includes(v)) { if (s.meals.length > 1) s.meals = s.meals.filter(x => x !== v); } else s.meals.push(v); break;
+    case 'basicsT': s.basics = !s.basics; break;
+    case 'addMeal': addMeal(v); toast(MEAL_LABEL[v] + ' ergänzt'); break;
+    case 'addBasics': s.basics = true; toast('Basics auf der Liste'); break;
     case 'mode': state.mode = v; lsSet('mealo_mode', v); break;
     case 'allergy': s.allergy = v; if (v === 'nein') s.allergens = []; break;
     case 'alg': toggle(s.allergens, v); break;
