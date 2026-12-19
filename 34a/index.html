@@ -161,8 +161,9 @@ const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(M
 
 // Speicher (nur auf diesem Gerät)
 const KEY='34a-app-v1';
-let P={st:{},days:{},goal:20,exam:'2027-04-15',hist:[]};
+let P={st:{},days:{},goal:20,exam:null,hist:[]};
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s)P=Object.assign(P,s)}catch(e){}
+if(!P.examSet)P.exam=null;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}};
 // Status: 0 neu, 1 falsch, 2 wackelig, 3 sicher
 const stat=id=>P.st[id]?.s||0;
@@ -187,7 +188,7 @@ function render(){
 
 // START
 function vStart(){
-  const r=readiness(),dl=Math.max(0,Math.ceil((new Date(P.exam+'T00:00')-new Date())/864e5)),done=P.days[today()]||0,c=counts(Q);
+  const r=readiness(),dl=P.exam?Math.max(0,Math.ceil((new Date(P.exam+'T00:00')-new Date())/864e5)):null,done=P.days[today()]||0,c=counts(Q);
   const C=2*Math.PI*52;
   $('view').innerHTML=`
   <section class="hero">
@@ -195,7 +196,7 @@ function vStart(){
     <div>
       <h1>${r<20?'Los geht’s.':r<60?'Du bist auf Kurs.':r<85?'Fast prüfungsreif.':'Du bist bereit.'}</h1>
       <p>${c[3]} von ${Q.length} Fragen sitzen sicher.</p>
-      <div class="cd"><span><b>${dl}</b>Tage bis zur Prüfung</span><span><b>${Math.max(0,c[0]+c[1]+c[2])}</b>Fragen offen</span></div>
+      <div class="cd">${dl===null?'<button class="chip" id="setex" style="border:0;cursor:pointer">Prüfungsdatum eintragen</button>':`<span><b>${dl}</b>Tage bis zur Prüfung</span>`}<span><b>${Math.max(0,c[0]+c[1]+c[2])}</b>Fragen offen</span></div>
       <button class="btn" id="cont">Weiterlernen</button>
     </div>
   </section>
@@ -214,6 +215,7 @@ function vStart(){
     ${qa('suche','Fragen suchen','Alle '+Q.length+' Fragen','<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>')}
   </div>`;
   $('cont').onclick=()=>startLearn(null);
+  const se=$('setex');if(se)se.onclick=vSet;
   document.querySelectorAll('.tile[data-sg]').forEach(b=>b.onclick=()=>startLearn(b.dataset.sg));
   bindQa();
 }
@@ -353,9 +355,9 @@ function vStats(){
 }
 function vSet(){
   mode={draw:vSet};const v=sub('Einstellungen');
-  v.innerHTML=`<div class="card"><label for="ex">Prüfungsdatum<input type="date" id="ex" value="${esc(P.exam)}"></label><label for="gl">Tagesziel (Fragen pro Tag)<input type="number" id="gl" min="5" max="200" step="5" value="${P.goal}"></label><button class="btn w" id="sv2">Speichern</button><p class="note" id="okm" hidden>Gespeichert.</p></div>
+  v.innerHTML=`<div class="card"><label for="ex">Prüfungsdatum<input type="date" id="ex" value="${esc(P.exam||'')}"></label><label for="gl">Tagesziel (Fragen pro Tag)<input type="number" id="gl" min="5" max="200" step="5" value="${P.goal}"></label><button class="btn w" id="sv2">Speichern</button><p class="note" id="okm" hidden>Gespeichert.</p></div>
   <h2>Fortschritt</h2><div class="card"><p style="margin-top:0">Setzt alle Antworten, Serien und Simulationen auf diesem Gerät zurück.</p><button class="btn gh w" id="rs">Fortschritt zurücksetzen</button><div id="rc" hidden style="margin-top:10px"><p><b>Wirklich alles löschen?</b> Das lässt sich nicht rückgängig machen.</p><div style="display:flex;gap:10px"><button class="btn gh" id="rn" style="flex:1">Abbrechen</button><button class="btn" id="ry" style="flex:1;background:var(--bad);color:#fff">Ja, löschen</button></div></div></div>`;
-  $('sv2').onclick=()=>{P.exam=$('ex').value||P.exam;P.goal=Math.max(5,Math.min(200,+$('gl').value||20));save();$('okm').hidden=false};
+  $('sv2').onclick=()=>{P.exam=$('ex').value||P.exam;if($('ex').value)P.examSet=true;P.goal=Math.max(5,Math.min(200,+$('gl').value||20));save();$('okm').hidden=false};
   $('rs').onclick=()=>{$('rc').hidden=false};$('rn').onclick=()=>{$('rc').hidden=true};
   $('ry').onclick=()=>{P={st:{},days:{},goal:P.goal,exam:P.exam,hist:[]};save();go('start')};
 }
