@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<style>[hidden]{display:none!important}</style>
+<meta charset="utf-8">
+<title>34a Lern-App</title>
+<meta name="claude:search" content="Lern-App für die Sachkundeprüfung nach § 34a GewO. Man lernt Fragen nach Sachgebieten, sieht seine Prüfungsreife, simuliert die IHK-Prüfung mit 82 Fragen in 120 Minuten und wiederholt Fehler mit Karteikarten. Schwarz-gelbes App-Design mit Schild-Logo und Tab-Leiste unten, ähnlich einer Lernkarten- oder Quiz-App.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#121417">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f0,#0b0c0e);--card:light-dark(#fff,#17191d);--ink:light-dark(#121417,#eef0f2);--mute:light-dark(#5c6168,#9aa0a8);--line:light-dark(#e2e3de,#2a2d33);--y:#ffd23f;--blk:#121417;--soft:light-dark(#efefea,#1f2227);--ok:light-dark(#0a7a43,#4fd18b);--bad:light-dark(#c4321f,#ff7a66);--mid:light-dark(#a86a00,#ffbf47);--okbg:light-dark(#e6f7ed,#10301f);--badbg:light-dark(#fdeae6,#3a1712);--midbg:light-dark(#fff3d6,#352a10)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--blk);z-index:40}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.pad{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:880px;margin:0 auto}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;background:var(--blk);color:#fff}
+header .wrap{display:flex;align-items:center;gap:12px;min-height:60px}
+.logo{display:flex;align-items:center;gap:10px;font:700 18px/1 "Space Grotesk",sans-serif}
+.logo svg{width:30px;height:34px;flex:none}
+.hx{margin-left:auto;display:flex;gap:8px;align-items:center}
+.chip{background:#262a31;color:#fff;border-radius:999px;padding:6px 11px;font:600 13px Inter,sans-serif;white-space:nowrap}
+.chip b{color:var(--y)}
+main{padding-block:18px calc(110px + env(safe-area-inset-bottom,0px))}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav .wrap{display:grid;grid-template-columns:repeat(4,1fr)}
+nav button{background:none;border:0;padding:9px 4px 10px;display:grid;justify-items:center;gap:3px;font:600 12px Inter,sans-serif;color:var(--mute);min-height:58px}
+nav button svg{width:24px;height:24px}
+nav button[aria-current=page]{color:var(--ink)}
+nav button[aria-current=page] svg{color:var(--blk);background:var(--y);border-radius:10px;padding:2px 10px;width:44px;box-sizing:content-box}
+h1,h2,h3{font-family:"Space Grotesk",sans-serif;letter-spacing:-.01em;margin:0}
+h1{font-size:clamp(26px,5vw,34px);line-height:1.08}
+h2{font-size:20px;line-height:1.2;margin:28px 0 12px}
+.sub{color:var(--mute);margin:6px 0 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:clamp(16px,3vw,24px)}
+/* Start */
+.hero{background:var(--blk);color:#fff;border-radius:24px;padding:clamp(18px,4vw,28px);display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(16px,4vw,32px);align-items:center}
+.ring{width:clamp(120px,30vw,160px);aspect-ratio:1;position:relative}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring div{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring b{font:700 clamp(30px,7vw,40px)/1 "Space Grotesk",sans-serif}
+.ring small{font-size:12px;color:#b7bcc4}
+.hero h1{color:#fff}
+.hero p{color:#c9cdd3;margin:8px 0 16px}
+.cd{display:flex;flex-wrap:wrap;gap:8px 14px;color:#c9cdd3;font-size:14px;margin-bottom:16px}
+.cd b{color:var(--y);font:700 22px "Space Grotesk",sans-serif;margin-right:4px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:12px 20px;border-radius:14px;border:0;font:700 16px Inter,sans-serif;background:var(--y);color:var(--blk);text-decoration:none}
+.btn.dk{background:var(--blk);color:#fff}
+.btn.gh{background:var(--soft);color:var(--ink)}
+.btn.w{width:100%}
+.goal{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:center;margin-top:14px}
+.bar{height:10px;border-radius:99px;background:var(--soft);overflow:hidden}
+.bar span{display:block;height:100%;background:var(--y);border-radius:99px}
+.streak{font:700 15px Inter,sans-serif;white-space:nowrap}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.tile{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:10px;min-height:120px}
+.tile h3{font-size:16px;line-height:1.25}
+.tile .n{display:flex;justify-content:space-between;color:var(--mute);font-size:13px}
+.amp{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.seg{display:flex;height:8px;border-radius:99px;overflow:hidden;background:var(--soft)}
+.seg i{display:block;height:100%}
+.quick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.qa{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;text-align:left;display:grid;gap:4px;min-height:92px}
+.qa b{font:700 15px Inter,sans-serif}
+.qa span{color:var(--mute);font-size:13px}
+.qa svg{width:26px;height:26px;color:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin-top:10px}
+/* Frage */
+.qtop{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.qtop .bar{flex:1}
+.x{background:var(--soft);border:0;border-radius:12px;min-width:44px;min-height:44px;font-size:20px}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tag{font:600 12px Inter,sans-serif;border-radius:999px;padding:4px 10px;background:var(--soft);color:var(--mute)}
+.tag.y{background:var(--y);color:var(--blk)}
+.q{font:700 clamp(20px,3.6vw,25px)/1.25 "Space Grotesk",sans-serif;margin:0 0 8px}
+.hint{color:var(--mute);font-size:14px;margin:0 0 16px}
+.opts{display:grid;gap:10px}
+.opt{display:flex;gap:12px;align-items:center;text-align:left;width:100%;font:16px/1.4 Inter,sans-serif;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px 14px;min-height:60px}
+.opt .k{flex:none;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--soft);font:700 14px Inter,sans-serif}
+.opt[aria-pressed=true]{border-color:var(--ink)}
+.opt[aria-pressed=true] .k{background:var(--blk);color:#fff}
+.opt.ok{border-color:var(--ok);background:var(--okbg)}.opt.ok .k{background:var(--ok);color:#fff}
+.opt.no{border-color:var(--bad);background:var(--badbg)}.opt.no .k{background:var(--bad);color:#fff}
+.opt:disabled{cursor:default}
+.res{margin-top:16px;border-radius:16px;padding:16px}
+.res.ok{background:var(--okbg)}.res.no{background:var(--badbg)}
+.res h3{font-size:18px;margin-bottom:6px}
+.res .ok h3{color:var(--ok)}
+.law{margin-top:10px;font-size:14px}
+.law b{display:block}
+.keys{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.keys span{background:var(--card);border-radius:8px;padding:3px 8px;font-size:13px}
+.act{position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom,0px));z-index:25;padding-block:10px;background:linear-gradient(transparent,var(--bg) 30%)}
+.act .wrap{display:flex;gap:10px}
+.act .btn{flex:1}
+.btn:disabled{opacity:.45;cursor:default}
+/* Liste/Suche */
+.row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;padding:12px 0;border-bottom:1px solid var(--line)}
+.row p{margin:0}
+.row small{color:var(--mute)}
+input[type=search],input[type=date],input[type=number],select{font:16px Inter,sans-serif;width:100%;min-height:48px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:10px 14px}
+label{font-weight:600;display:grid;gap:6px;margin-bottom:14px}
+/* Karteikarten */
+.flash{min-height:300px;display:grid;align-content:center;gap:12px;text-align:center;cursor:pointer;border:2px solid var(--line)}
+.flash.back{background:var(--blk);color:#fff;border-color:var(--blk)}
+.flash.back .tag{background:#262a31;color:#c9cdd3}
+.flash p{margin:0}
+/* Ergebnis */
+.big{font:700 clamp(44px,12vw,72px)/1 "Space Grotesk",sans-serif}
+.pass{color:var(--ok)}.fail{color:var(--bad)}
+.sgrid{display:grid;gap:8px}
+.srow{display:grid;grid-template-columns:minmax(0,1fr) 120px 48px;gap:10px;align-items:center;font-size:14px}
+.empty{text-align:center;color:var(--mute);padding:32px 12px}
+.note{font-size:13px;color:var(--mute)}
+@media(max-width:560px){.hero{grid-template-columns:1fr;justify-items:start}.ring{width:120px}.srow{grid-template-columns:minmax(0,1fr) 70px 40px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+</head>
+<body>
+<header><div class="wrap pad">
+  <div class="logo"><svg viewBox="0 0 34 38" aria-hidden="true"><path d="M17 1 32 6v11c0 10-6.4 16.6-15 20C8.4 33.6 2 27 2 17V6z" fill="#ffd23f"/><path d="M17 1 32 6v11c0 10-6.4 16.6-15 20z" fill="#000" opacity=".1"/><text x="17" y="16.5" text-anchor="middle" font-family="Space Grotesk,Arial,sans-serif" font-weight="700" font-size="10" fill="#121417">34a</text><path d="m11.5 25 4 3.4 7-6.5" fill="none" stroke="#121417" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>34a mit Sicherheit</div>
+  <div class="hx"><span class="chip" id="hStreak"></span></div>
+</div></header>
+
+<main class="pad"><div class="wrap" id="view"><p class="empty">Fragen werden geladen …</p></div></main>
+<div class="act pad" id="act" hidden><div class="wrap" id="actIn"></div></div>
+
+<nav aria-label="Hauptmenü"><div class="wrap">
+  <button id="t-start" data-t="start"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9H3z"/><path d="M9 20v-6h6v6"/></svg>Start</button>
+  <button id="t-lernen" data-t="lernen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h7a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4z"/><path d="M20 5h-5a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h5z"/></svg>Lernen</button>
+  <button id="t-pruefung" data-t="pruefung"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>Prüfung</button>
+  <button id="t-mehr" data-t="mehr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Mehr</button>
+</div></nav>
+
+<script>
+{
+const SG=[
+ {id:'oer',n:'Öffentliches Recht & Gewerberecht',w:16},
+ {id:'daten',n:'Datenschutz',w:6},
+ {id:'bgb',n:'Bürgerliches Recht',w:12},
+ {id:'straf',n:'Straf- und Verfahrensrecht',w:12},
+ {id:'waf',n:'Umgang mit Waffen',w:6},
+ {id:'uvv',n:'Unfallverhütung (DGUV 23)',w:6},
+ {id:'mensch',n:'Umgang mit Menschen',w:18},
+ {id:'technik',n:'Sicherheitstechnik',w:6}];
+const FL='<svg viewBox="0 0 24 24" width="14" height="14" fill="#ffd23f" style="vertical-align:-2px"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z"/></svg>';
+const SGn=Object.fromEntries(SG.map(s=>[s.id,s.n]));
+let Q=[],QI={};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+// Speicher (nur auf diesem Gerät)
+const KEY='34a-app-v1';
+let P={st:{},days:{},goal:20,exam:'2027-04-15',hist:[]};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s)P=Object.assign(P,s)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}};
+// Status: 0 neu, 1 falsch, 2 wackelig, 3 sicher
+const stat=id=>P.st[id]?.s||0;
+const LBL=['Neu','Falsch','Wackelig','Sicher'],COL=['var(--line)','var(--bad)','var(--mid)','var(--ok)'];
+function mark(id,ok){const r=P.st[id]||{s:0,r:0};if(ok){r.r++;r.s=r.r>=2?3:2}else{r.r=0;r.s=1}r.t=Date.now();P.st[id]=r;const d=today();P.days[d]=(P.days[d]||0)+1;save()}
+function streak(){let n=0;const d=new Date();if(!P.days[today()])d.setDate(d.getDate()-1);for(;;){const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');if(P.days[k]){n++;d.setDate(d.getDate()-1)}else break}return n}
+function counts(list){const c=[0,0,0,0];list.forEach(q=>c[stat(q.id)]++);return c}
+function readiness(){if(!Q.length)return 0;let s=0;Q.forEach(q=>{s+=[0,0,.5,1][stat(q.id)]});return Math.round(s/Q.length*100)}
+const bySg=id=>Q.filter(q=>q.s===id);
+
+// Navigation
+let tab='start',mode=null;
+function go(t){tab=t;mode=null;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.t===t?'page':'false'));render();scrollTo(0,0)}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
+function setAct(html){$('act').hidden=!html;$('actIn').innerHTML=html||''}
+function render(){
+  $('hStreak').innerHTML=FL+' <b>'+streak()+'</b> '+(streak()===1?'Tag':'Tage');
+  if(mode)return mode.draw();
+  setAct('');
+  ({start:vStart,lernen:vLernen,pruefung:vPruefung,mehr:vMehr})[tab]();
+}
+
+// START
+function vStart(){
+  const r=readiness(),dl=Math.max(0,Math.ceil((new Date(P.exam+'T00:00')-new Date())/864e5)),done=P.days[today()]||0,c=counts(Q);
+  const C=2*Math.PI*52;
+  $('view').innerHTML=`
+  <section class="hero">
+    <div class="ring" role="img" aria-label="Prüfungsreife ${r} Prozent"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="#2b2f36" stroke-width="12"/><circle cx="60" cy="60" r="52" fill="none" stroke="#ffd23f" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-r/100)}"/></svg><div><b>${r}%</b><small>prüfungsreif</small></div></div>
+    <div>
+      <h1>${r<20?'Los geht’s.':r<60?'Du bist auf Kurs.':r<85?'Fast prüfungsreif.':'Du bist bereit.'}</h1>
+      <p>${c[3]} von ${Q.length} Fragen sitzen sicher.</p>
+      <div class="cd"><span><b>${dl}</b>Tage bis zur Prüfung</span><span><b>${Math.max(0,c[0]+c[1]+c[2])}</b>Fragen offen</span></div>
+      <button class="btn" id="cont">Weiterlernen</button>
+    </div>
+  </section>
+  <div class="card" style="margin-top:12px">
+    <div class="goal"><div><b>Tagesziel</b> <span class="note">${Math.min(done,P.goal)} / ${P.goal} Fragen heute</span></div><span class="streak">${FL} ${streak()} ${streak()===1?'Tag':'Tage'} in Folge</span><div class="bar" style="grid-column:1/-1"><span style="width:${Math.min(100,done/P.goal*100)}%"></span></div></div>
+  </div>
+  <h2>Sachgebiete</h2>
+  <div class="tiles">${SG.map(s=>{const l=bySg(s.id),c=counts(l),n=l.length||1,rd=l.length?Math.round((c[3]+c[2]*.5)/n*100):0,amp=!l.length?'var(--line)':rd>=70?'var(--ok)':rd>=35?'var(--mid)':'var(--bad)';
+    return `<button class="tile" data-sg="${s.id}" ${l.length?'':'disabled'}><h3>${esc(s.n)}</h3><div class="seg">${c.map((x,i)=>`<i style="width:${x/n*100}%;background:${COL[i]}"></i>`).reverse().join('')}</div><div class="n"><span><i class="amp" style="background:${amp}"></i>${l.length?rd+' % sicher':'Fragen folgen'}</span><span>${l.length} Fragen</span></div></button>`}).join('')}</div>
+  <div class="legend">${[3,2,1,0].map(i=>`<span><i class="amp" style="background:${COL[i]}"></i>${LBL[i]}</span>`).join('')}</div>
+  <h2>Schnellzugriff</h2>
+  <div class="quick">
+    ${qa('exam','Prüfung simulieren','82 Fragen · 120 Min.','<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>')}
+    ${qa('fehler','Fehlerkiste',c[1]+' falsche Fragen','<path d="M4 7h16l-1.5 13h-13z"/><path d="M9 7V4h6v3M10 11l4 4M14 11l-4 4"/>')}
+    ${qa('karten','Karteikarten','Paragraf + Begriffe','<rect x="3" y="6" width="15" height="12" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v10"/>')}
+    ${qa('suche','Fragen suchen','Alle '+Q.length+' Fragen','<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>')}
+  </div>`;
+  $('cont').onclick=()=>startLearn(null);
+  document.querySelectorAll('.tile[data-sg]').forEach(b=>b.onclick=()=>startLearn(b.dataset.sg));
+  bindQa();
+}
+const qa=(k,t,s,ic)=>`<button class="qa" data-q="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ic}</svg><b>${t}</b><span>${s}</span></button>`;
+function bindQa(){document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>({exam:startExam,fehler:()=>startLearn('fehler'),karten:startCards,suche:vSuche,stats:vStats,set:vSet,mund:vMund})[b.dataset.q]())}
+
+// LERNEN
+function vLernen(){
+  $('view').innerHTML=`<h1>Lernen</h1><p class="sub">Eine Runde hat 10 Fragen. Zuerst kommen Fragen, die falsch oder wackelig waren, dann neue.</p>
+  <div style="margin-top:16px"><button class="btn w" id="mix">Gemischte Runde starten</button></div>
+  <h2>Nach Sachgebiet</h2>
+  <div class="card" style="padding:4px 16px">${SG.map(s=>{const l=bySg(s.id),c=counts(l);return `<button class="row" data-sg="${s.id}" ${l.length?'':'disabled'} style="width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-height:60px"><p><b>${esc(s.n)}</b><br><small>${l.length?`${c[3]} sicher · ${c[2]} wackelig · ${c[1]} falsch · ${c[0]} neu`:'Fragen folgen'}</small></p><span aria-hidden="true">›</span></button>`}).join('')}</div>`;
+  $('mix').onclick=()=>startLearn(null);
+  document.querySelectorAll('[data-sg]').forEach(b=>b.onclick=()=>startLearn(b.dataset.sg));
+}
+function pickRound(sg){
+  let pool=sg==='fehler'?Q.filter(q=>stat(q.id)===1):sg?bySg(sg):Q;
+  const pr=q=>[1,0,2,3][stat(q.id)]; // falsch, neu, wackelig, sicher -> Rang
+  const rank={1:0,2:1,0:2,3:3};
+  pool=shuffle(pool).sort((a,b)=>rank[stat(a.id)]-rank[stat(b.id)]);
+  return pool.slice(0,10);
+}
+function startLearn(sg){
+  const list=pickRound(sg);
+  if(!list.length){$('view').innerHTML=`<div class="empty"><h2>Fehlerkiste ist leer</h2><p>Super, gerade gibt es keine falschen Fragen.</p></div>`;setAct(`<button class="btn" id="bk">Zurück</button>`);$('bk').onclick=()=>go(tab);return}
+  quiz({list,title:sg==='fehler'?'Fehlerkiste':sg?SGn[sg]:'Gemischte Runde',learn:true});
+}
+
+// Quiz-Engine (Lernen + Prüfung)
+function quiz(o){
+  const S={i:0,sel:new Set(),done:false,res:[],order:o.list.map(q=>shuffle(q.o.map((_,k)=>k))),pre:o.list.map(q=>stat(q.id))};
+  mode={draw};
+  if(o.timer){S.end=Date.now()+o.timer*6e4;S.iv=setInterval(()=>{const t=$('tmr');if(!t){clearInterval(S.iv);return}const ms=S.end-Date.now();if(ms<=0){clearInterval(S.iv);finish()}else t.textContent=fmt(ms)},1000)}
+  function fmt(ms){const m=Math.floor(ms/6e4),s=Math.floor(ms%6e4/1e3);return m+':'+String(s).padStart(2,'0')}
+  function draw(){
+    const q=o.list[S.i],ord=S.order[S.i],multi=q.a.length>1,shown=o.learn&&S.done;
+    $('view').innerHTML=`<div class="qtop"><button class="x" id="qx" aria-label="Beenden">×</button><div class="bar"><span style="width:${(S.i+(S.done?1:0))/o.list.length*100}%"></span></div><b style="font-size:14px;white-space:nowrap">${S.i+1}/${o.list.length}</b>${o.timer?`<span class="chip" id="tmr" style="background:var(--blk)">${fmt(S.end-Date.now())}</span>`:''}</div>
+    <div class="card"><div class="meta"><span class="tag y">${esc(SGn[q.s])}</span><span class="tag">${esc(q.t)}</span>${o.learn?`<span class="tag">${LBL[S.pre[S.i]]}</span>`:''}</div>
+    <p class="q">${esc(q.f)}</p><p class="hint">${multi?'Mehrere Antworten sind richtig.':'Eine Antwort ist richtig.'}</p>
+    <div class="opts">${ord.map((k,j)=>{let c='';if(shown){if(q.a.includes(k))c='ok';else if(S.sel.has(k))c='no'}return `<button class="opt ${c}" data-k="${k}" aria-pressed="${S.sel.has(k)}" ${shown?'disabled':''}><span class="k">${'ABCD'[j]}</span><span>${esc(q.o[k])}</span></button>`}).join('')}</div>
+    ${shown?(()=>{const ok=S.res[S.i];return `<div class="res ${ok?'ok':'no'}"><h3 style="color:var(--${ok?'ok':'bad'})">${ok?'Richtig!':'Nicht ganz.'}</h3><p style="margin:0">${esc(q.e)}</p><div class="law"><b>${esc(q.p)}</b><div class="keys">${q.k.map(x=>`<span>${esc(x)}</span>`).join('')}</div></div></div>`})():''}
+    </div>`;
+    $('qx').onclick=()=>{clearInterval(S.iv);go(tab)};
+    document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{const k=+b.dataset.k;if(multi){S.sel.has(k)?S.sel.delete(k):S.sel.add(k)}else{S.sel=new Set([k])}draw()});
+    const last=S.i===o.list.length-1;
+    if(o.learn&&!S.done)setAct(`<button class="btn" id="ck" ${S.sel.size?'':'disabled'}>Prüfen</button>`);
+    else if(o.learn)setAct(`<button class="btn" id="nx">${last?'Auswertung':'Weiter'}</button>`);
+    else setAct(`${S.i?'<button class="btn gh" id="pv" style="flex:0 0 auto">Zurück</button>':''}<button class="btn" id="nx" ${S.sel.size?'':'disabled'}>${last?'Abgeben':'Weiter'}</button>`);
+    const ck=$('ck');if(ck)ck.onclick=()=>{const ok=eq(S.sel,q.a);S.res[S.i]=ok;S.ans=S.ans||[];S.ans[S.i]=[...S.sel];mark(q.id,ok);S.done=true;draw()};
+    const pv=$('pv');if(pv)pv.onclick=()=>{S.ans=S.ans||[];S.ans[S.i]=[...S.sel];S.i--;S.sel=new Set(S.ans[S.i]||[]);draw()};
+    const nx=$('nx');if(nx)nx.onclick=()=>{S.ans=S.ans||[];if(!o.learn){S.ans[S.i]=[...S.sel]}if(last)return finish();S.i++;S.sel=new Set(o.learn?[]:(S.ans[S.i]||[]));S.done=false;draw();scrollTo(0,0)};
+  }
+  function eq(set,a){return set.size===a.length&&a.every(x=>set.has(x))}
+  function finish(){
+    clearInterval(S.iv);
+    if(!o.learn){o.list.forEach((q,i)=>{const sel=new Set((S.ans||[])[i]||[]);S.res[i]=eq(sel,q.a);mark(q.id,S.res[i])});P.hist.push({d:today(),p:Math.round(S.res.filter(Boolean).length/o.list.length*100)});save()}
+    mode={draw:()=>result(o,S)};render();scrollTo(0,0);
+  }
+  draw();
+}
+function result(o,S){
+  const n=o.list.length,ok=S.res.filter(Boolean).length,p=Math.round(ok/n*100),pass=p>=50;
+  const per=SG.map(s=>{const idx=o.list.map((q,i)=>q.s===s.id?i:-1).filter(i=>i>=0);return{s,n:idx.length,ok:idx.filter(i=>S.res[i]).length}}).filter(x=>x.n);
+  const wrong=o.list.filter((q,i)=>!S.res[i]);
+  $('view').innerHTML=`<div class="card" style="text-align:center"><p class="note" style="margin:0">${esc(o.title)}</p><div class="big ${o.learn?'':pass?'pass':'fail'}">${p} %</div><p style="margin:6px 0 0"><b>${ok} von ${n}</b> richtig${o.learn?'':pass?' – bestanden (ab 50 %)':' – noch nicht bestanden (ab 50 %)'}</p></div>
+  ${per.length>1?`<h2>Nach Sachgebiet</h2><div class="card sgrid">${per.map(x=>`<div class="srow"><span>${esc(x.s.n)}</span><div class="bar"><span style="width:${x.ok/x.n*100}%;background:${x.ok/x.n>=.5?'var(--ok)':'var(--bad)'}"></span></div><b>${x.ok}/${x.n}</b></div>`).join('')}</div>`:''}
+  ${wrong.length?`<h2>Falsch beantwortet (${wrong.length})</h2><div class="card" style="padding:4px 16px">${wrong.map(q=>`<div class="row" style="grid-template-columns:1fr"><p><b>${esc(q.f)}</b></p><p style="color:var(--ok)">✓ ${q.a.map(k=>esc(q.o[k])).join(' · ')}</p><small>${esc(q.p)}</small></div>`).join('')}</div>`:''}`;
+  setAct(`<button class="btn gh" id="hm">Zur Übersicht</button>${wrong.length?'<button class="btn" id="rw">Fehler üben</button>':''}`);
+  $('hm').onclick=()=>go('start');
+  const rw=$('rw');if(rw)rw.onclick=()=>quiz({list:wrong,title:'Fehler üben',learn:true});
+}
+
+// PRÜFUNG
+function vPruefung(){
+  const hs=P.hist.slice(-5).reverse();
+  $('view').innerHTML=`<h1>Prüfung simulieren</h1><p class="sub">Wie bei der IHK: 82 Fragen, 120 Minuten, bestanden ab 50 %. Die Fragen werden ungefähr nach dem Gewicht der Sachgebiete gemischt. Erst am Ende siehst du die Lösungen.</p>
+  <div class="card" style="margin-top:16px;display:grid;gap:10px">${SG.map(s=>`<div class="srow" style="grid-template-columns:minmax(0,1fr) auto"><span>${esc(s.n)}</span><b>${Math.min(s.w,bySg(s.id).length)} Fragen</b></div>`).join('')}</div>
+  <p class="note">Solange noch nicht alle Sachgebiete Fragen haben, wird mit weiteren Fragen aus den vorhandenen Gebieten auf 82 aufgefüllt.</p>
+  ${hs.length?`<h2>Deine letzten Simulationen</h2><div class="card sgrid">${hs.map(h=>`<div class="srow"><span>${new Date(h.d+'T00:00').toLocaleDateString('de-DE')}</span><div class="bar"><span style="width:${h.p}%;background:${h.p>=50?'var(--ok)':'var(--bad)'}"></span></div><b>${h.p} %</b></div>`).join('')}</div>`:''}`;
+  setAct(`<button class="btn" id="go">Prüfung starten</button>`);
+  $('go').onclick=startExam;
+}
+function startExam(){
+  let list=[];SG.forEach(s=>list.push(...shuffle(bySg(s.id)).slice(0,s.w)));
+  const rest=shuffle(Q.filter(q=>!list.includes(q)));while(list.length<82&&rest.length)list.push(rest.pop());
+  quiz({list:shuffle(list),title:'Prüfungssimulation',timer:120});
+}
+
+// MEHR
+function vMehr(){
+  $('view').innerHTML=`<h1>Mehr</h1><div class="quick" style="margin-top:16px">
+    ${qa('fehler','Fehlerkiste',counts(Q)[1]+' falsche Fragen','<path d="M4 7h16l-1.5 13h-13z"/><path d="M9 7V4h6v3M10 11l4 4M14 11l-4 4"/>')}
+    ${qa('karten','Karteikarten','Paragraf + Begriffe','<rect x="3" y="6" width="15" height="12" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v10"/>')}
+    ${qa('suche','Fragen suchen','Volltextsuche','<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>')}
+    ${qa('stats','Statistik','Dein Fortschritt','<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>')}
+    ${qa('mund','Mündliche Prüfung','Fragen laut beantworten','<path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>')}
+    ${qa('set','Einstellungen','Prüfungsdatum, Tagesziel','<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12a7 7 0 0 0 .1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6A7 7 0 0 0 19 12z"/>')}
+  </div>
+  <h2>Fall-Videos</h2><div class="card"><p style="margin:0">Kurze Fälle aus dem Alltag – Diebstahl im Markt, Einlass, Notwehr. Sie kommen als Nächstes in die App.</p></div>
+  <p class="note" style="margin-top:20px">Dein Fortschritt wird nur auf diesem Gerät gespeichert.</p>`;
+  bindQa();
+}
+function sub(title,back){$('view').innerHTML=`<div class="qtop"><button class="x" id="bk" aria-label="Zurück">‹</button><h1 style="font-size:24px">${title}</h1></div><div id="sv"></div>`;$('bk').onclick=()=>go(back||tab);setAct('');return $('sv')}
+function vSuche(){
+  mode={draw:vSuche};const v=sub('Fragen suchen');
+  v.innerHTML=`<input type="search" id="sq" placeholder="z. B. Notwehr, § 127, Hausrecht" autocomplete="off"><div id="sr" class="card" style="padding:4px 16px;margin-top:12px"></div>`;
+  const run=()=>{const t=$('sq').value.trim().toLowerCase();const r=t.length<2?[]:Q.filter(q=>(q.f+' '+q.p+' '+q.t+' '+q.k.join(' ')+' '+q.o.join(' ')).toLowerCase().includes(t)).slice(0,40);
+    $('sr').innerHTML=t.length<2?'<p class="empty">Mindestens 2 Zeichen eingeben.</p>':r.length?r.map(q=>`<details class="row" style="grid-template-columns:1fr"><summary style="cursor:pointer"><b>${esc(q.f)}</b><br><small>${esc(SGn[q.s])} · ${LBL[stat(q.id)]}</small></summary><p style="color:var(--ok);margin-top:8px">✓ ${q.a.map(k=>esc(q.o[k])).join(' · ')}</p><p>${esc(q.e)}</p><small>${esc(q.p)}</small></details>`).join(''):'<p class="empty">Nichts gefunden.</p>'};
+  $('sq').oninput=run;run();$('sq').focus();
+}
+function startCards(){
+  let deck=shuffle(Q.filter(q=>stat(q.id)!==3)),i=0,back=false;if(!deck.length)deck=shuffle(Q);
+  mode={draw};
+  function draw(){const v=sub('Karteikarten'),q=deck[i];
+    v.innerHTML=`<p class="note">Karte ${i+1} von ${deck.length} · Tippe auf die Karte zum Umdrehen.</p><button class="card flash ${back?'back':''}" id="fc" style="width:100%">${back?`<span class="tag">${esc(q.p)}</span><p style="font:700 20px/1.3 'Space Grotesk',sans-serif">${q.a.map(k=>esc(q.o[k])).join('<br>')}</p><p style="color:#c9cdd3">${esc(q.e)}</p><div class="keys" style="justify-content:center">${q.k.map(x=>`<span style="background:#262a31">${esc(x)}</span>`).join('')}</div>`:`<span class="tag y" style="justify-self:center">${esc(SGn[q.s])}</span><p class="q">${esc(q.f)}</p>`}</button>`;
+    $('fc').onclick=()=>{back=!back;draw()};
+    setAct(back?`<button class="btn" id="no" style="background:var(--badbg);color:var(--bad)">Wusste ich nicht</button><button class="btn" id="ye" style="background:var(--okbg);color:var(--ok)">Wusste ich</button>`:`<button class="btn" id="tn">Umdrehen</button>`);
+    const nx=ok=>{mark(q.id,ok);i=(i+1)%deck.length;back=false;draw()};
+    if(back){$('no').onclick=()=>nx(false);$('ye').onclick=()=>nx(true)}else $('tn').onclick=()=>{back=true;draw()};
+  }
+  draw();
+}
+function vMund(){
+  let q=shuffle(Q)[0],open=false;mode={draw};
+  function draw(){const v=sub('Mündliche Prüfung');
+    v.innerHTML=`<p class="note">Lies die Frage, antworte laut in eigenen Worten – mit Paragraf, wenn du ihn weißt. Dann deckst du die Musterantwort auf.</p><div class="card"><span class="tag y">${esc(SGn[q.s])}</span><p class="q" style="margin-top:10px">${esc(q.f)}</p>${open?`<div class="res ok"><p style="margin:0"><b>${q.a.map(k=>esc(q.o[k])).join(' · ')}</b></p><p>${esc(q.e)}</p><div class="law"><b>${esc(q.p)}</b></div></div>`:''}</div>`;
+    setAct(open?`<button class="btn" id="nx">Nächste Frage</button>`:`<button class="btn" id="op">Musterantwort zeigen</button>`);
+    if(open)$('nx').onclick=()=>{q=shuffle(Q)[0];open=false;draw()};else $('op').onclick=()=>{open=true;draw()};
+  }draw();
+}
+function vStats(){
+  mode={draw:vStats};const v=sub('Statistik'),c=counts(Q);
+  const days=[];for(let k=13;k>=0;k--){const d=new Date();d.setDate(d.getDate()-k);const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');days.push([d,P.days[key]||0])}
+  const mx=Math.max(P.goal,...days.map(d=>d[1]));
+  v.innerHTML=`<div class="card"><div class="seg" style="height:14px">${[3,2,1,0].map(i=>`<i style="width:${c[i]/Q.length*100}%;background:${COL[i]}"></i>`).join('')}</div><div class="legend">${[3,2,1,0].map(i=>`<span><i class="amp" style="background:${COL[i]}"></i>${LBL[i]}: <b>${c[i]}</b></span>`).join('')}</div></div>
+  <h2>Letzte 14 Tage</h2><div class="card"><div style="display:flex;align-items:flex-end;gap:4px;height:140px">${days.map(([d,n])=>`<div style="flex:1;display:grid;gap:4px;align-content:end;height:100%;text-align:center"><div title="${n}" style="height:${n/mx*110}px;min-height:${n?4:2}px;background:${n>=P.goal?'var(--y)':n?'var(--mute)':'var(--line)'};border-radius:6px 6px 2px 2px"></div><small style="font-size:11px;color:var(--mute)">${d.toLocaleDateString('de-DE',{weekday:'narrow'})}</small></div>`).join('')}</div><p class="note">Gelb = Tagesziel geschafft.</p></div>`;
+}
+function vSet(){
+  mode={draw:vSet};const v=sub('Einstellungen');
+  v.innerHTML=`<div class="card"><label for="ex">Prüfungsdatum<input type="date" id="ex" value="${esc(P.exam)}"></label><label for="gl">Tagesziel (Fragen pro Tag)<input type="number" id="gl" min="5" max="200" step="5" value="${P.goal}"></label><button class="btn w" id="sv2">Speichern</button><p class="note" id="okm" hidden>Gespeichert.</p></div>
+  <h2>Fortschritt</h2><div class="card"><p style="margin-top:0">Setzt alle Antworten, Serien und Simulationen auf diesem Gerät zurück.</p><button class="btn gh w" id="rs">Fortschritt zurücksetzen</button><div id="rc" hidden style="margin-top:10px"><p><b>Wirklich alles löschen?</b> Das lässt sich nicht rückgängig machen.</p><div style="display:flex;gap:10px"><button class="btn gh" id="rn" style="flex:1">Abbrechen</button><button class="btn" id="ry" style="flex:1;background:var(--bad);color:#fff">Ja, löschen</button></div></div></div>`;
+  $('sv2').onclick=()=>{P.exam=$('ex').value||P.exam;P.goal=Math.max(5,Math.min(200,+$('gl').value||20));save();$('okm').hidden=false};
+  $('rs').onclick=()=>{$('rc').hidden=false};$('rn').onclick=()=>{$('rc').hidden=true};
+  $('ry').onclick=()=>{P={st:{},days:{},goal:P.goal,exam:P.exam,hist:[]};save();go('start')};
+}
+
+fetch('fragen.json').then(r=>r.json()).then(d=>{Q=d;QI=Object.fromEntries(Q.map(q=>[q.id,q]));go('start')}).catch(()=>{$('view').innerHTML='<p class="empty">Die Fragen konnten nicht geladen werden. Bitte Seite neu laden.</p>'});
+}
+</script>
+
+</body>
+</html>
